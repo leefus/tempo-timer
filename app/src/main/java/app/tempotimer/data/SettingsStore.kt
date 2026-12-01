@@ -8,7 +8,25 @@ class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("timer", Context.MODE_PRIVATE)
     private val d = TimerSettings()
 
-    fun load(): TimerSettings = TimerSettings(
+    private companion object {
+        const val SCHEMA_VERSION = 2
+    }
+
+    fun load(): TimerSettings = migrate(read())
+
+    /**
+     * One-time upgrades of saved settings. v2: the beep volume default went from 80 to 100;
+     * anyone still on the old default gets the new one, deliberate choices are kept.
+     */
+    private fun migrate(s: TimerSettings): TimerSettings {
+        val version = prefs.getInt("schemaVersion", 1)
+        if (version >= SCHEMA_VERSION) return s
+        val upgraded = if (version < 2 && s.beepVolume == 80) s.copy(beepVolume = 100) else s
+        save(upgraded)
+        return upgraded
+    }
+
+    private fun read(): TimerSettings = TimerSettings(
         prepare = prefs.getInt("prepare", d.prepare),
         work = prefs.getInt("work", d.work),
         rest = prefs.getInt("rest", d.rest),
@@ -42,6 +60,7 @@ class SettingsStore(context: Context) {
             .putInt("voiceVolume", s.voiceVolume)
             .putBoolean("announceNext", s.announceNext)
             .putString("exercises", s.exercises.joinToString("\n"))
+            .putInt("schemaVersion", SCHEMA_VERSION)
             .apply()
     }
 }

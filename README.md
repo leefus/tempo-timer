@@ -28,7 +28,7 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
 ## Install
-Sideload `dist/TempoTimer-1.3.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.4.apk` (enable "Install unknown apps" for your browser/file manager).
 It is signed with a development key; replace with your own keystore before publishing.
 
 ## How the sequence is built

@@ -26,7 +26,7 @@ data class TimerSettings(
     val voice: Boolean = true,
     val beeps: Boolean = true,
     /** 0..100, relative to the phone's media volume. */
-    val beepVolume: Int = 80,
+    val beepVolume: Int = 100,
     /** 0..100, relative to the phone's media volume. */
     val voiceVolume: Int = 100,
     /** During rests, say/show which exercise is coming next. */

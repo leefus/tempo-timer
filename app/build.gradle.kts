@@ -12,8 +12,8 @@ android {
         applicationId = "app.tempotimer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
     }
 
     buildTypes {
@@ -52,6 +52,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Screenshot tests: render Compose screens on the JVM (no emulator needed).
     testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("androidx.test:core-ktx:1.6.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.43.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.0")
     testImplementation("androidx.compose.ui:ui-test-junit4")
