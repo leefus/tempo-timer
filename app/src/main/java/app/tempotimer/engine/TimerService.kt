@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 class TimerService : Service() {
     private val scope = MainScope()
     private lateinit var sound: SoundPlayer
+    private lateinit var haptics: Haptics
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -51,6 +52,7 @@ class TimerService : Service() {
             .apply { setReferenceCounted(false) }
 
         sound = SoundPlayer(this)
+        haptics = Haptics(this)
 
         scope.launch { TimerEngine.cues.collect(::onCue) }
 
@@ -83,7 +85,11 @@ class TimerService : Service() {
     private fun onCue(cue: Cue) {
         val s = TimerEngine.state.value.settings
         when (cue) {
-            is Cue.Countdown -> if (s.beeps) sound.beep(SoundPlayer.Beep.TICK, s.beepVolume)
+            is Cue.Countdown -> {
+                sound.duckOthers = s.duckMusic
+                if (s.beeps) sound.beep(SoundPlayer.Beep.TICK, s.beepVolume)
+                CuePlanner.countdown(s).haptic?.let(haptics::play)
+            }
             is Cue.PhaseStart -> play(CuePlanner.phaseStart(cue.interval, cue.previous, cue.next, s), s)
             is Cue.Finished -> {
                 play(CuePlanner.finished(cue.endedWork, s), s)
@@ -97,6 +103,8 @@ class TimerService : Service() {
     }
 
     private fun play(plan: CuePlan, s: TimerSettings) {
+        sound.duckOthers = s.duckMusic
+        plan.haptic?.let(haptics::play)
         when (plan.sound) {
             Sound.START -> sound.playClip(SoundPlayer.Clip.START, s.beepVolume)
             Sound.STOP -> sound.playClip(SoundPlayer.Clip.STOP, s.beepVolume)
@@ -153,6 +161,7 @@ class TimerService : Service() {
         scope.cancel()
         releaseWakeLock()
         sound.release()
+        haptics.cancel()
         super.onDestroy()
     }
 

@@ -50,7 +50,7 @@ class ScreenshotTest {
     )
 
     @Test fun editor() = shoot("1_editor") { EditorScreen(withExercises, {}, {}, {}, {}) }
-    @Test fun settings() = shoot("6_settings") { SettingsScreen(withExercises, {}, {}, {}, {}, {}) }
+    @Test fun settings() = shoot("6_settings") { SettingsScreen(withExercises, {}, {}, {}, {}, {}, {}) }
     @Test fun exercises() = shoot("7_exercises") { ExercisesScreen(withExercises.copy(cycles = 6), {}, {}) }
     @Test fun exerciseWork() = shoot("8_exercise_work") { Run(exState(5, 6)) }
     @Test fun exerciseRest() = shoot("9_exercise_rest") { Run(exState(6, 4)) }

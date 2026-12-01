@@ -21,6 +21,9 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
   the voice announces them, and rests show/say "Next: …". Add, rename, reorder, delete.
 - **Sound settings** (⚙): separate beep and voice volumes with live preview, on/off switches,
   "announce next exercise during rest"
+- **Lowers your music** briefly during each cue (Android audio ducking), then restores it
+- **Vibration** (on by default): long buzz = work start, two short = work end, tiny ticks = 3-2-1,
+  three = finished. Works with beeps off for silent training
 - Settings are remembered between launches
 
 | Sound | Exercises | Exercise (work) | Rest with "Next" |
@@ -28,7 +31,7 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
 ## Install
-Sideload `dist/TempoTimer-1.5.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.6.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built
@@ -55,7 +58,8 @@ Record yourself saying "Hajime!" (or anything short) (play it back to check it i
 model/Workout.kt        pure logic: settings, sequence builder, formatting (unit-tested)
 engine/TimerEngine.kt   drift-free clock, pause/skip/lock, emits sound cues
 engine/TimerService.kt  foreground service: wake lock, notification, plays cues
-engine/SoundPlayer.kt   beeps, start/stop clips (SoundPool), text-to-speech
+engine/SoundPlayer.kt   beeps, start/stop clips (SoundPool), text-to-speech, music ducking
+engine/Haptics.kt       vibration patterns
 model/CuePlan.kt        pure rules: which sound/speech for each phase change (unit-tested)
 ui/SettingsScreen.kt    sound settings
 ui/ExercisesScreen.kt   exercise list editor

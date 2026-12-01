@@ -40,6 +40,8 @@ class SettingsStore(context: Context) {
         beepVolume = prefs.getInt("beepVolume", d.beepVolume),
         voiceVolume = prefs.getInt("voiceVolume", d.voiceVolume),
         announceNext = prefs.getBoolean("announceNext", d.announceNext),
+        duckMusic = prefs.getBoolean("duckMusic", d.duckMusic),
+        vibrate = prefs.getBoolean("vibrate", d.vibrate),
         // Names are single-line (see cleanExerciseName), so newline is a safe separator.
         exercises = prefs.getString("exercises", "").orEmpty().split('\n'),
     ).sanitized()
@@ -59,6 +61,8 @@ class SettingsStore(context: Context) {
             .putInt("beepVolume", s.beepVolume)
             .putInt("voiceVolume", s.voiceVolume)
             .putBoolean("announceNext", s.announceNext)
+            .putBoolean("duckMusic", s.duckMusic)
+            .putBoolean("vibrate", s.vibrate)
             .putString("exercises", s.exercises.joinToString("\n"))
             .putInt("schemaVersion", SCHEMA_VERSION)
             .apply()

@@ -17,6 +17,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Vibration
+import app.tempotimer.model.Haptic
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +45,7 @@ fun SettingsScreen(
     onPreviewStart: (volume: Int) -> Unit,
     onPreviewStop: (volume: Int) -> Unit,
     onPreviewVoice: (volume: Int) -> Unit,
+    onPreviewVibration: (Haptic) -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -81,6 +84,27 @@ fun SettingsScreen(
             SwitchRow("Announce next exercise during rest", settings.announceNext, enabled = settings.voice) {
                 onChange(current.copy(announceNext = it))
             }
+
+            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Indigo.copy(alpha = 0.3f))
+
+            SectionTitle(Icons.Filled.Vibration, "Music & vibration")
+            SwitchRow("Lower music during cues", settings.duckMusic) { onChange(current.copy(duckMusic = it)) }
+            SwitchRow("Vibrate", settings.vibrate) {
+                onChange(current.copy(vibrate = it))
+                if (it) onPreviewVibration(Haptic.START)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(start = 32.dp)) {
+                OutlinedButton(onClick = { onPreviewVibration(Haptic.START) }, enabled = settings.vibrate) {
+                    Text("▶  Work start")
+                }
+                OutlinedButton(onClick = { onPreviewVibration(Haptic.STOP) }, enabled = settings.vibrate) {
+                    Text("▶  Work end")
+                }
+            }
+            Text(
+                "Start: one long buzz · End: two short · 3-2-1: tiny ticks · Finished: three buzzes",
+                fontSize = 14.sp, color = Color.Gray, modifier = Modifier.padding(top = 4.dp),
+            )
 
             Spacer(Modifier.height(16.dp))
             Text(

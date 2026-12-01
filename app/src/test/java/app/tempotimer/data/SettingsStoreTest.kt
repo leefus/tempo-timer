@@ -44,4 +44,16 @@ class SettingsStoreTest {
     @Test fun `fresh install gets 100`() {
         assertEquals(100, SettingsStore(context).load().beepVolume)
     }
+
+    @Test fun `vibrate and ducking default on, also for upgrades, and persist when turned off`() {
+        oldInstall(80)
+        val store = SettingsStore(context)
+        val loaded = store.load()
+        assertEquals(true, loaded.vibrate)
+        assertEquals(true, loaded.duckMusic)
+        store.save(loaded.copy(vibrate = false, duckMusic = false))
+        val again = SettingsStore(context).load()
+        assertEquals(false, again.vibrate)
+        assertEquals(false, again.duckMusic)
+    }
 }

@@ -29,6 +29,10 @@ data class TimerSettings(
     val beepVolume: Int = 100,
     /** 0..100, relative to the phone's media volume. */
     val voiceVolume: Int = 100,
+    /** Briefly lower other apps' audio (music) while a cue plays. */
+    val duckMusic: Boolean = true,
+    /** Vibrate on work start/end, countdown and finish. */
+    val vibrate: Boolean = true,
     /** During rests, say/show which exercise is coming next. */
     val announceNext: Boolean = true,
     /** Names assigned to Work intervals in rotation. Empty = plain "Work". */

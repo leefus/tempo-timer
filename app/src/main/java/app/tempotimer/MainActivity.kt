@@ -17,6 +17,7 @@ import app.tempotimer.engine.TimerEngine
 import app.tempotimer.engine.TimerService
 import androidx.compose.runtime.saveable.rememberSaveable
 import app.tempotimer.engine.SoundPlayer
+import app.tempotimer.engine.Haptics
 import app.tempotimer.model.TimerSettings
 import app.tempotimer.ui.EditorScreen
 import app.tempotimer.ui.ExercisesScreen
@@ -29,6 +30,7 @@ private enum class Screen { EDITOR, SETTINGS, EXERCISES }
 class MainActivity : ComponentActivity() {
     /** Used for volume previews on the settings screen (the service has its own during workouts). */
     private var previewSound: SoundPlayer? = null
+    private var previewHaptics: Haptics? = null
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* works either way */ }
@@ -38,6 +40,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val store = SettingsStore(this)
         previewSound = SoundPlayer(this)
+        previewHaptics = Haptics(this)
 
         setContent {
             TempoTheme {
@@ -78,6 +81,7 @@ class MainActivity : ComponentActivity() {
                         onPreviewStart = { previewSound?.playClip(SoundPlayer.Clip.START, it) },
                         onPreviewStop = { previewSound?.playClip(SoundPlayer.Clip.STOP, it) },
                         onPreviewVoice = { previewSound?.speak("Push-ups", it) },
+                        onPreviewVibration = { previewHaptics?.play(it) },
                         onBack = { screen = Screen.EDITOR },
                     )
                     Screen.EXERCISES -> ExercisesScreen(
