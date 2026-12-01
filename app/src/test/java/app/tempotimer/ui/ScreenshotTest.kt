@@ -55,10 +55,11 @@ class ScreenshotTest {
     @Test fun exercises() = shoot("7_exercises") { ExercisesScreen(withExercises.copy(cycles = 6), {}, {}) }
     @Test fun exerciseWork() = shoot("8_exercise_work") { Run(exState(5, 6)) }
     @Test fun exerciseRest() = shoot("9_exercise_rest") { Run(exState(6, 4)) }
-    @Test fun pauseBeforeWork() = shoot("10_pause") {
+    @Test fun pauseAfterWork() = shoot("10_pause") {
         val withGap = withExercises.copy(gap = 1)
-        val list = SequenceBuilder.build(withGap) // Prep, Pause, Push-ups, ...
-        Run(RunState(active = true, intervals = list, index = 1, remainingMs = 600, running = true,
+        val list = SequenceBuilder.build(withGap) // Prep, Push-ups, Pause, Rest, ...
+        val pause = list.indexOfFirst { it.phase == app.tempotimer.model.Phase.PAUSE }
+        Run(RunState(active = true, intervals = list, index = pause, remainingMs = 600, running = true,
             totalSets = 2, totalCycles = 4, settings = withGap))
     }
     private val tempoSettings = withExercises.copy(

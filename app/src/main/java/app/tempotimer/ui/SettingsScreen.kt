@@ -25,6 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import app.tempotimer.model.StartSound
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +66,20 @@ fun SettingsScreen(
                 onChange = { onChange(current.copy(beepVolume = it)) },
                 onRelease = { onPreviewStart(current.beepVolume) },
             )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                Text("Work start", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.width(12.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                    StartSound.entries.forEachIndexed { i, ss ->
+                        SegmentedButton(
+                            selected = settings.startSound == ss,
+                            onClick = { onChange(current.copy(startSound = ss)) },
+                            shape = SegmentedButtonDefaults.itemShape(i, StartSound.entries.size),
+                            enabled = settings.beeps,
+                        ) { Text(ss.label, fontSize = 14.sp) }
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(start = 32.dp)) {
                 OutlinedButton(onClick = { onPreviewStart(current.beepVolume) }, enabled = settings.beeps) {
                     Text("▶  Work start")

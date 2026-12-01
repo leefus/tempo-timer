@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs a recording (e.g. you saying "Go!") as the Work-start sound.
+# Installs a recording (e.g. you saying "Hajime!") as the voice option for the Work-start sound.
 #   tools/install_start_sound.sh path/to/go.mp3 [output_dir]
 # Trims leading/trailing silence so the word lands on the beat, normalises loudness,
 # and refuses recordings that are silent or too long.
@@ -22,11 +22,11 @@ gain=$(awk "BEGIN{print -1 - ($tpeak)}")
 tlen=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/trim.wav")
 ffmpeg -v error -y -i "$tmp/trim.wav" \
   -af "volume=${gain}dB,afade=t=in:d=0.01,afade=t=out:st=$(awk "BEGIN{print $tlen-0.01}"):d=0.01" \
-  "$tmp/work_start.wav"
-len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/work_start.wav")
+  "$tmp/work_start_voice.wav"
+len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/work_start_voice.wav")
 if awk "BEGIN{exit !($len > 2.0)}"; then
   echo "ERROR: after trimming the clip is ${len}s; keep it under 2s (just the word)." >&2; exit 1
 fi
-rm -f "$out"/work_start.*
-mv "$tmp/work_start.wav" "$out/work_start.wav"
-echo "Installed $out/work_start.wav (${len}s, from peak ${peak} dB)"
+rm -f "$out"/work_start_voice.*
+mv "$tmp/work_start_voice.wav" "$out/work_start_voice.wav"
+echo "Installed $out/work_start_voice.wav (${len}s, from peak ${peak} dB)"

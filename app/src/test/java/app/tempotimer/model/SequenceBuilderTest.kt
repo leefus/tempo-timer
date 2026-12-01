@@ -1,6 +1,7 @@
 package app.tempotimer.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SequenceBuilderTest {
@@ -35,8 +36,10 @@ class SequenceBuilderTest {
                 val list = SequenceBuilder.build(s)
                 val one = { x: Int -> if (x > 0) 1 else 0 }
                 val expectedCount = one(p) + sets * (c + (c - 1) * one(r)) + (sets - 1) * one(b) + one(cd)
-                // Pauses: one between every two real intervals.
-                val expectedTime = p + sets * (c * w + (c - 1) * r) + (sets - 1) * b + cd + (expectedCount - 1) * g
+                // Pauses: one before every non-Work interval except the first (prepare), i.e. one
+                // after each Work that's followed by a rest, rest-between-sets or cool-down.
+                val pauses = sets * (c - 1) * one(r) + (sets - 1) * one(b) + one(cd)
+                val expectedTime = p + sets * (c * w + (c - 1) * r) + (sets - 1) * b + cd + pauses * g
                 assertEquals("count for $s", expectedCount, SequenceBuilder.intervalCount(list))
                 assertEquals("time for $s", expectedTime, SequenceBuilder.totalSeconds(list))
             }
@@ -87,23 +90,41 @@ class SequenceBuilderTest {
     }
 
     @Test
-    fun `a pause sits between every two intervals, never at the ends`() {
-        val list = SequenceBuilder.build(TimerSettings(prepare = 3, work = 5, rest = 4, cycles = 2, sets = 1, gap = 1))
+    fun `pauses come after work only, never before work`() {
+        val list = SequenceBuilder.build(TimerSettings(prepare = 3, work = 5, rest = 4, cycles = 2, sets = 2,
+            restBetweenSets = 9, coolDown = 5, gap = 1))
         assertEquals(
-            listOf(Phase.PREPARE, Phase.PAUSE, Phase.WORK, Phase.PAUSE, Phase.REST, Phase.PAUSE, Phase.WORK),
+            listOf(
+                Phase.PREPARE, Phase.WORK, Phase.PAUSE, Phase.REST, Phase.WORK,
+                Phase.PAUSE, Phase.REST_BETWEEN_SETS,
+                Phase.WORK, Phase.PAUSE, Phase.REST, Phase.WORK,
+                Phase.PAUSE, Phase.COOL_DOWN,
+            ),
             list.map { it.phase },
         )
+        // Nothing ever pauses right before Work, and every pause follows Work.
+        list.forEachIndexed { i, it ->
+            if (it.phase == Phase.WORK && i > 0) assertTrue(list[i - 1].phase != Phase.PAUSE)
+            if (it.phase == Phase.PAUSE) assertEquals(Phase.WORK, list[i - 1].phase)
+        }
         // A pause carries the set/cycle of the interval it leads into.
-        assertEquals(2, list[5].cycle)
-        assertEquals(4, SequenceBuilder.intervalCount(list))
+        assertEquals(1, list[2].cycle)
+        assertEquals(9, SequenceBuilder.intervalCount(list))
     }
 
     @Test
-    fun `reference workout with a 1s pause is 7 minutes 3`() {
+    fun `back-to-back work (rest 0) has no pause at all`() {
+        val list = SequenceBuilder.build(TimerSettings(prepare = 0, rest = 0, cycles = 3, sets = 1, gap = 1))
+        assertEquals(listOf(Phase.WORK, Phase.WORK, Phase.WORK), list.map { it.phase })
+    }
+
+    @Test
+    fun `reference workout with a 1s pause after work is 6 minutes 33`() {
         val list = SequenceBuilder.build(screenshot.copy(gap = 1))
         assertEquals(60, SequenceBuilder.intervalCount(list))
-        assertEquals(364 + 59, SequenceBuilder.totalSeconds(list))
-        assertEquals("07:03", formatClock(SequenceBuilder.totalSeconds(list)))
+        // 28 rests + 1 rest-between-sets each get a 1 s pause before them
+        assertEquals(364 + 29, SequenceBuilder.totalSeconds(list))
+        assertEquals("06:33", formatClock(SequenceBuilder.totalSeconds(list)))
     }
 
     @Test

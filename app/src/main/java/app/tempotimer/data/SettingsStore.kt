@@ -44,6 +44,7 @@ class SettingsStore(context: Context) {
         voiceVolume = prefs.getInt("voiceVolume", d.voiceVolume),
         announceNext = prefs.getBoolean("announceNext", d.announceNext),
         duckMusic = prefs.getBoolean("duckMusic", d.duckMusic),
+        startSound = enumOr(prefs.getString("startSound", null), d.startSound),
         vibrate = prefs.getBoolean("vibrate", d.vibrate),
         // Names are single-line (see cleanExerciseName), so newline is a safe separator.
         exercises = prefs.getString("exercises", "").orEmpty().split('\n'),
@@ -74,6 +75,7 @@ class SettingsStore(context: Context) {
             .putInt("voiceVolume", s.voiceVolume)
             .putBoolean("announceNext", s.announceNext)
             .putBoolean("duckMusic", s.duckMusic)
+            .putString("startSound", s.startSound.name)
             .putBoolean("vibrate", s.vibrate)
             .putString("exercises", s.exercises.joinToString("\n"))
             .putString("workMode", s.workMode.name)

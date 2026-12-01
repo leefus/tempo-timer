@@ -12,10 +12,12 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 - Colour-coded run screen with upcoming-interval list and `set/sets•cycle/cycles` counter
 - Pause, skip forward/back, **lock** (disables buttons and back gesture)
 - Countdown beeps (3-2-1) and spoken phase names (system text-to-speech)
-- **Distinct work start / work end sounds**: a recorded "Hajime!" when Work begins, a falling
-  two-note tone when it ends. Preview both on the Sound screen.
-- **Pause between intervals** (default 1 s, 0 = off): a silent gap between every two intervals.
-  The screen holds the upcoming interval during it; the stop sound plays as soon as Work ends.
+- **Distinct work start / work end sounds**: a sharp high beep when Work begins (right on the beat
+  after the 3-2-1 ticks; a recorded "Hajime!" is available as an option), a falling two-note tone
+  when it ends. Choose and preview on the Sound screen.
+- **Pause after work** (default 1 s, 0 = off): a silent breather after each Work interval, before
+  the rest. Never before Work, so the 3-2-1 ticks lead straight into the start beep. The stop
+  sound plays as soon as Work ends; the screen holds the upcoming interval during the pause.
 - Keeps running with the screen off (foreground service + wake lock), with pause/skip in the notification
 - **Exercise list**: name your Work intervals (Push-ups, Squats…); they rotate through the cycles,
   the voice announces them, and rests show/say "Next: …". Add, rename, reorder, delete.
@@ -51,7 +53,7 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
 ## Install
-Sideload `dist/TempoTimer-1.8.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.9.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built
@@ -60,13 +62,16 @@ and replaced by *Rest between sets* (or nothing after the last set). Zero-length
 
     intervals = [prep>0] + sets·(cycles + (cycles−1)·[rest>0]) + (sets−1)·[between>0] + [cool>0]
     total     =  prep    + sets·(cycles·work + (cycles−1)·rest) + (sets−1)·between + cool
-                 + (intervals − 1)·pause
+                 + (sets·(cycles−1)·[rest>0] + (sets−1)·[between>0] + [cool>0])·pause
 
-Example: 7 / 6 / 6, 15 cycles, 2 sets, 9 s between → **60 intervals, 06:04** (07:03 with a 1 s pause).
+(One pause after each Work that's followed by a rest, rest-between-sets or cool-down.)
+
+Example: 7 / 6 / 6, 15 cycles, 2 sets, 9 s between → **60 intervals, 06:04** (06:33 with a 1 s pause after work).
 See `SequenceBuilder` in `model/Workout.kt` and the brute-force check in `SequenceBuilderTest`.
 
-## Custom start sound
-Record yourself saying "Hajime!" (or anything short) (play it back to check it isn't silent), then:
+## Custom voice start sound
+The "Hajime (voice)" option on the Sound screen plays `res/raw/work_start_voice.wav`. To replace it,
+record something short (play it back to check it isn't silent), then:
 
     tools/install_start_sound.sh hajime.mp3     # trims silence, normalises, rejects silent clips
     ./gradlew assembleRelease

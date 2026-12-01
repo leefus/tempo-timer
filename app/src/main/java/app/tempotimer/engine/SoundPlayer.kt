@@ -30,6 +30,7 @@ class SoundPlayer(context: Context) {
     /** Bundled sounds in res/raw. Replace work_start with a recording (e.g. "Go!") to customise. */
     enum class Clip(val res: Int) {
         START(R.raw.work_start),
+        START_VOICE(R.raw.work_start_voice),
         STOP(R.raw.work_stop),
         REP_UP(R.raw.rep_up),
         REP_DOWN(R.raw.rep_down),

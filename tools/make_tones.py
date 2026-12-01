@@ -1,5 +1,5 @@
 """Generates the bundled cue sounds (original, synthesized):
-  work_start.wav  rising two-note chirp  (placeholder until a recorded "Go" replaces it)
+  work_start.wav  sharp high beep: Work starts (the "GO" after the 3-2-1 ticks)
   work_stop.wav   falling two-note tone  (end of a Work interval)
 Run: python3 tools/make_tones.py
 """
@@ -32,9 +32,21 @@ def write(path, samples):
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 out = args[0] if args else "app/src/main/res/raw"
-# work_start.wav is the recorded "Hajime" (tools/install_start_sound.sh); pass --chirp to regenerate the tone.
-if "--chirp" in sys.argv:
-    write(f"{out}/work_start.wav", note(784, 120) + silence(30) + note(1175, 220))   # G5 -> D6, up
+# Work start: one sharp, bright beep, higher and longer than the 3-2-1 ticks, like a race start.
+# Instant attack (2 ms) so the beat is exactly when the sound begins. The recorded voice
+# alternative lives in work_start_voice.wav (tools/install_start_sound.sh).
+def beep(freq, ms):
+    n = int(RATE * ms / 1000)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        env = min(1.0, i / (0.002 * RATE), (n - i) / (0.03 * RATE))
+        s = math.sin(2 * math.pi * freq * t) + 0.35 * math.sin(2 * math.pi * 2 * freq * t) \
+            + 0.15 * math.sin(2 * math.pi * 3 * freq * t)
+        out.append(env * s)
+    return out
+
+write(f"{out}/work_start.wav", beep(1047, 450))                                # C6, 0.45 s
 write(f"{out}/work_stop.wav", note(880, 160) + silence(40) + note(440, 380))     # A5 -> A4, down
 
 # Tempo (per-rep) cues: short, so they fit even 1-second parts.

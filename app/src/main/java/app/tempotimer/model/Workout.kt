@@ -12,6 +12,9 @@ enum class Phase(val label: String) {
     FINISH("Finish"),
 }
 
+/** Work-start sound choice. */
+enum class StartSound(val label: String) { BEEP("Beep"), VOICE("Hajime (voice)") }
+
 /** Everything the editor screen lets you change. Durations are in seconds. */
 data class TimerSettings(
     val prepare: Int = 10,
@@ -21,7 +24,7 @@ data class TimerSettings(
     val sets: Int = 1,
     val restBetweenSets: Int = 60,
     val coolDown: Int = 0,
-    /** Silent pause inserted between every two intervals (0 = none). */
+    /** Silent pause after each Work interval, before what follows (0 = none). Never before Work. */
     val gap: Int = 1,
     val voice: Boolean = true,
     val beeps: Boolean = true,
@@ -29,6 +32,8 @@ data class TimerSettings(
     val beepVolume: Int = 100,
     /** 0..100, relative to the phone's media volume. */
     val voiceVolume: Int = 100,
+    /** What plays when Work starts: a sharp beep, or the recorded voice ("Hajime"). */
+    val startSound: StartSound = StartSound.BEEP,
     /** Briefly lower other apps' audio (music) while a cue plays. */
     val duckMusic: Boolean = true,
     /** Vibrate on work start/end, countdown and finish. */
@@ -102,7 +107,7 @@ enum class Field(val label: String, val isDuration: Boolean, val min: Int, val m
     SETS("Sets", false, 1, MAX_COUNT),
     REST_BETWEEN_SETS("Rest between sets", true, 0, MAX_SECONDS),
     COOL_DOWN("Cool down", true, 0, MAX_SECONDS),
-    GAP("Pause between intervals", true, 0, 60),
+    GAP("Pause after work", true, 0, 60),
 }
 
 const val MAX_SECONDS = 99 * 60 + 59
@@ -141,8 +146,9 @@ object SequenceBuilder {
      */
     /**
      * The full timeline the engine plays: [baseIntervals] with a silent PAUSE of `gap` seconds
-     * between every two of them (never before the first or after the last). A pause carries
-     * the set/cycle of the interval it leads into, so the counter shows what's coming.
+     * after each Work interval that is followed by something other than Work. There is never a
+     * pause *before* Work, so the 3-2-1 ticks lead straight into the start beep. A pause
+     * carries the set/cycle of the interval it leads into, so the counter shows what's coming.
      */
     fun build(settings: TimerSettings): List<Interval> {
         val base = baseIntervals(settings)
@@ -150,7 +156,7 @@ object SequenceBuilder {
         if (gap == 0) return base
         return buildList {
             base.forEachIndexed { i, interval ->
-                if (i > 0) add(Interval(Phase.PAUSE, gap, interval.set, interval.cycle))
+                if (i > 0 && interval.phase != Phase.WORK) add(Interval(Phase.PAUSE, gap, interval.set, interval.cycle))
                 add(interval)
             }
         }

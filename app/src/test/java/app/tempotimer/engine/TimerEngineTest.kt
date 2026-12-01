@@ -84,6 +84,22 @@ class TimerEngineTest {
         assertTrue("ticks only outside work", ticks.all { it < 2_000 || it in 11_000..15_000 })
     }
 
+    @Test fun `ticks lead straight into work - 3, 2, 1, start on the beat, no pause before work`() {
+        // Work 0-5 s, pause 5-6 s (after work), rest 6-10 s, work 10-15 s.
+        val s = TimerSettings(prepare = 0, work = 5, rest = 4, cycles = 2, sets = 1, gap = 1)
+        run(s, 15_500)
+        val workStarts = cues.filter { (it.second as? Cue.PhaseStart)?.interval?.phase == Phase.WORK }.map { it.first }
+        assertEquals(2, workStarts.size)
+        assertEquals(10_000.0, workStarts[1].toDouble(), 60.0)
+        // The three ticks before the 2nd work: exactly 3, 2 and 1 s before it starts.
+        val ticks = cues.filter { it.second is Cue.Countdown && it.first in 6_000..10_000 }.map { it.first }
+        assertEquals(3, ticks.size)
+        listOf(7_000L, 8_000L, 9_000L).zip(ticks).forEach { (want, got) -> assertEquals(want.toDouble(), got.toDouble(), 60.0) }
+        // And the cue right before work is a tick, not a pause.
+        val before = cues.last { it.first < workStarts[1] }.second
+        assertTrue("last cue before work is the '1' tick, got $before", before == Cue.Countdown(1))
+    }
+
     @Test fun `time mode unchanged - countdown present, no rep cues`() {
         val s = TimerSettings(prepare = 0, work = 5, rest = 0, cycles = 1, sets = 1, gap = 0)
         run(s, 6_000)

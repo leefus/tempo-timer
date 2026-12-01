@@ -53,13 +53,13 @@ class SavedWorkoutTest {
         assertEquals(10 * 60 + 4 * 240 + 3 * 240 + 5 * 60, total("vo2max-4x4")) // 43:00
         assertEquals(50 * 60, total("zone2"))
         assertEquals(10 + 10 * 60, total("emom10"))
-        // 5x5 @ 1-1-1-1: 5 sets of 20 s, 4 x 3 min rest, 1 s pause between the 10 intervals (9) + prep
-        assertEquals(10 + 5 * 20 + 4 * 180 + 9, total("5x5"))
+        // 5x5 @ 1-1-1-1: 5 sets of 20 s, 4 x 3 min rest, a 1 s pause after each of the first 4 sets + prep
+        assertEquals(10 + 5 * 20 + 4 * 180 + 4, total("5x5"))
     }
 
     @Test fun `summary line`() {
         val s = TimerSettings(prepare = 7, work = 6, rest = 6, cycles = 15, sets = 2, restBetweenSets = 9, gap = 1)
-        assertEquals("07:03 • 60 intervals • 2 sets", s.summary())
+        assertEquals("06:33 • 60 intervals • 2 sets", s.summary())
         // 12 reps x 5 s (3-1-1-0) = 60 s
         assertEquals("01:00 • 1 interval • 1 set • 12 × 3-1-1-0",
             TimerSettings(prepare = 0, cycles = 1, sets = 1, workMode = WorkMode.REPS, reps = 12, tempo = Tempo(3, 1, 1, 0)).summary())

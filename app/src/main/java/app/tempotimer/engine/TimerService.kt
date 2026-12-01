@@ -18,6 +18,7 @@ import app.tempotimer.R
 import app.tempotimer.model.CuePlan
 import app.tempotimer.model.CuePlanner
 import app.tempotimer.model.Sound
+import app.tempotimer.model.StartSound
 import app.tempotimer.model.TimerSettings
 import app.tempotimer.model.formatDuration
 import kotlinx.coroutines.MainScope
@@ -103,11 +104,14 @@ class TimerService : Service() {
         }
     }
 
+    private fun startClip(s: TimerSettings) =
+        if (s.startSound == StartSound.VOICE) SoundPlayer.Clip.START_VOICE else SoundPlayer.Clip.START
+
     private fun play(plan: CuePlan, s: TimerSettings) {
         sound.duckOthers = s.duckMusic
         plan.haptic?.let(haptics::play)
         when (plan.sound) {
-            Sound.START -> sound.playClip(SoundPlayer.Clip.START, s.beepVolume)
+            Sound.START -> sound.playClip(startClip(s), s.beepVolume)
             Sound.STOP -> sound.playClip(SoundPlayer.Clip.STOP, s.beepVolume)
             Sound.PHASE -> sound.beep(SoundPlayer.Beep.PHASE, s.beepVolume)
             Sound.DONE -> sound.beep(SoundPlayer.Beep.DONE, s.beepVolume)
@@ -117,7 +121,7 @@ class TimerService : Service() {
             null -> {}
         }
         val text = plan.speech ?: return sound.cancelPendingSpeech()
-        val delayMs = if (plan.afterStart) sound.clipLengthMs(SoundPlayer.Clip.START) + 100 else 0
+        val delayMs = if (plan.afterStart) sound.clipLengthMs(startClip(s)) + 100 else 0
         sound.speak(text, s.voiceVolume, delayMs)
     }
 
