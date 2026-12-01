@@ -81,10 +81,11 @@ fun RunScreen(
                 if (state.locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
                 if (state.locked) "Unlock" else "Lock", enabled = true, onClick = onToggleLock,
             )
+            val title = state.current?.title ?: state.phase.label
             Text(
-                state.phase.label,
+                title,
                 color = Color.White,
-                fontSize = if (state.phase.label.length > 10) 30.sp else 64.sp,
+                fontSize = when { title.length > 16 -> 26.sp; title.length > 10 -> 30.sp; else -> 64.sp },
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -106,8 +107,16 @@ fun RunScreen(
             fontWeight = FontWeight.Light,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.fillMaxWidth().height(300.dp).padding(top = 8.dp),
+            modifier = Modifier.fillMaxWidth().height(if (state.nextExercise != null) 260.dp else 300.dp)
+                .padding(top = 8.dp),
         )
+        state.nextExercise?.let { next ->
+            Text(
+                "Next: $next", color = Color.White, fontSize = 28.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp),
+            )
+        }
 
         // Upcoming intervals, current one highlighted at the top
         LazyColumn(Modifier.weight(1f).padding(horizontal = 8.dp)) {
@@ -117,7 +126,7 @@ fun RunScreen(
                 val upcoming = state.intervals.drop(state.index)
                 itemsIndexed(upcoming, key = { i, _ -> state.index + i }) { i, interval ->
                     ListRow(
-                        "${state.index + i + 1}. ${interval.phase.label}: ${formatDuration(interval.seconds)}",
+                        "${state.index + i + 1}. ${interval.title}: ${formatDuration(interval.seconds)}",
                         highlighted = i == 0,
                         color = background,
                     )
@@ -158,6 +167,7 @@ private fun ListRow(text: String, highlighted: Boolean, color: Color) {
             fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Normal,
             textAlign = TextAlign.Center,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (highlighted) color.darker() else Color.Transparent)

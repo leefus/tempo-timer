@@ -1,0 +1,117 @@
+package app.tempotimer.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.tempotimer.model.TimerSettings
+
+@Composable
+fun SettingsScreen(
+    settings: TimerSettings,
+    onChange: (TimerSettings) -> Unit,
+    onPreviewBeep: (volume: Int) -> Unit,
+    onPreviewVoice: (volume: Int) -> Unit,
+    onBack: () -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    val current by rememberUpdatedState(settings)
+
+    Column(Modifier.fillMaxSize().background(Color.White)) {
+        ScreenHeader("Sound", onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            SectionTitle(Icons.Filled.NotificationsActive, "Timer beeps")
+            SwitchRow("Countdown and phase beeps", settings.beeps) { onChange(current.copy(beeps = it)) }
+            VolumeRow(
+                value = settings.beepVolume,
+                enabled = settings.beeps,
+                onChange = { onChange(current.copy(beepVolume = it)) },
+                onRelease = { onPreviewBeep(current.beepVolume) },
+            )
+
+            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Indigo.copy(alpha = 0.3f))
+
+            SectionTitle(Icons.Filled.RecordVoiceOver, "Voice")
+            SwitchRow("Announce each interval", settings.voice) { onChange(current.copy(voice = it)) }
+            VolumeRow(
+                value = settings.voiceVolume,
+                enabled = settings.voice,
+                onChange = { onChange(current.copy(voiceVolume = it)) },
+                onRelease = { onPreviewVoice(current.voiceVolume) },
+            )
+            SwitchRow("Announce next exercise during rest", settings.announceNext, enabled = settings.voice) {
+                onChange(current.copy(announceNext = it))
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Volumes are relative to your phone's media volume. Release a slider to hear a preview.",
+                fontSize = 14.sp, color = Color.Gray,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(icon: ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+        Icon(icon, null, tint = Indigo, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(text, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean = true, onChecked: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label, fontSize = 17.sp, modifier = Modifier.weight(1f),
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else Color.Gray,
+        )
+        Switch(checked = checked, onCheckedChange = onChecked, enabled = enabled)
+    }
+}
+
+@Composable
+private fun VolumeRow(value: Int, enabled: Boolean, onChange: (Int) -> Unit, onRelease: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.AutoMirrored.Filled.VolumeUp, "Volume", tint = if (enabled) Indigo else Color.Gray)
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.toInt()) },
+            onValueChangeFinished = onRelease,
+            valueRange = 0f..100f,
+            enabled = enabled,
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+        )
+        Text("$value%", fontSize = 16.sp, modifier = Modifier.width(48.dp), color = MaterialTheme.colorScheme.onSurface)
+    }
+}

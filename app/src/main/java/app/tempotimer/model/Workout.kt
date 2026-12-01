@@ -21,6 +21,14 @@ data class TimerSettings(
     val coolDown: Int = 0,
     val voice: Boolean = true,
     val beeps: Boolean = true,
+    /** 0..100, relative to the phone's media volume. */
+    val beepVolume: Int = 80,
+    /** 0..100, relative to the phone's media volume. */
+    val voiceVolume: Int = 100,
+    /** During rests, say/show which exercise is coming next. */
+    val announceNext: Boolean = true,
+    /** Names assigned to Work intervals in rotation. Empty = plain "Work". */
+    val exercises: List<String> = emptyList(),
 ) {
     operator fun get(field: Field): Int = when (field) {
         Field.PREPARE -> prepare
@@ -47,7 +55,11 @@ data class TimerSettings(
     }
 
     /** Clamp every field into range (protects against bad saved data). */
-    fun sanitized(): TimerSettings = Field.entries.fold(this) { s, f -> s.with(f, s[f]) }
+    fun sanitized(): TimerSettings = Field.entries.fold(this) { s, f -> s.with(f, s[f]) }.copy(
+        beepVolume = beepVolume.coerceIn(0, 100),
+        voiceVolume = voiceVolume.coerceIn(0, 100),
+        exercises = exercises.map(::cleanExerciseName).filter { it.isNotEmpty() }.take(MAX_EXERCISES),
+    )
 }
 
 /** One editable row on the editor screen. */
@@ -63,9 +75,27 @@ enum class Field(val label: String, val isDuration: Boolean, val min: Int, val m
 
 const val MAX_SECONDS = 99 * 60 + 59
 const val MAX_COUNT = 99
+const val MAX_EXERCISES = 99
+const val MAX_EXERCISE_NAME = 40
 
-/** A single timed block, tagged with which set/cycle it belongs to (for the "1/2•3/15" counter). */
-data class Interval(val phase: Phase, val seconds: Int, val set: Int, val cycle: Int)
+/** Single line, trimmed, length-limited (also keeps the saved format simple). */
+fun cleanExerciseName(raw: String): String =
+    raw.replace(Regex("\\s+"), " ").trim().take(MAX_EXERCISE_NAME)
+
+/**
+ * A single timed block, tagged with which set/cycle it belongs to (for the "1/2•3/15" counter).
+ * [name] is the exercise for Work intervals when an exercise list is set.
+ */
+data class Interval(
+    val phase: Phase,
+    val seconds: Int,
+    val set: Int,
+    val cycle: Int,
+    val name: String? = null,
+) {
+    /** What to show and say: the exercise name, or the phase label ("Work", "Rest", ...). */
+    val title: String get() = name ?: phase.label
+}
 
 object SequenceBuilder {
     /**
@@ -81,7 +111,7 @@ object SequenceBuilder {
         if (s.prepare > 0) add(Interval(Phase.PREPARE, s.prepare, 1, 1))
         for (set in 1..s.sets) {
             for (cycle in 1..s.cycles) {
-                add(Interval(Phase.WORK, s.work, set, cycle))
+                add(Interval(Phase.WORK, s.work, set, cycle, exerciseFor(s, cycle)))
                 if (cycle < s.cycles && s.rest > 0) add(Interval(Phase.REST, s.rest, set, cycle))
             }
             if (set < s.sets && s.restBetweenSets > 0) {
@@ -92,6 +122,14 @@ object SequenceBuilder {
     }
 
     fun totalSeconds(intervals: List<Interval>): Int = intervals.sumOf { it.seconds }
+
+    /** Cycle 1 gets exercise 1, cycle 2 gets exercise 2, ... wrapping round; restarts every set. */
+    fun exerciseFor(s: TimerSettings, cycle: Int): String? =
+        if (s.exercises.isEmpty()) null else s.exercises[(cycle - 1) % s.exercises.size]
+
+    /** The name of the next Work interval after [index], if any (for "Next: Squats"). */
+    fun nextExercise(intervals: List<Interval>, index: Int): String? =
+        intervals.drop(index + 1).firstOrNull { it.phase == Phase.WORK }?.name
 }
 
 /** "06:04" style clock, with hours only when needed. */

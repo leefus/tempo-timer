@@ -3,7 +3,6 @@ package app.tempotimer.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,13 +31,17 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Update
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -82,6 +85,8 @@ fun EditorScreen(
     settings: TimerSettings,
     onChange: (TimerSettings) -> Unit,
     onStart: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenExercises: () -> Unit,
 ) {
     // Read through rememberUpdatedState so press-and-hold repeats always see the latest value.
     val current by rememberUpdatedState(settings)
@@ -97,8 +102,15 @@ fun EditorScreen(
             Modifier.fillMaxWidth().background(Indigo).statusBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
-            Text("Tempo Timer", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Tempo Timer", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onOpenSettings) {
+                    Icon(Icons.Filled.Settings, "Sound settings", tint = Color.White, modifier = Modifier.size(30.dp))
+                }
+            }
             Text(
                 summary, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
@@ -113,9 +125,8 @@ fun EditorScreen(
                     onStep = { delta -> onChange(current.with(field, current[field] + delta)) },
                     onEdit = { editing = field },
                 )
+                if (field == Field.WORK) ExercisesRow(settings.exercises, onOpenExercises)
             }
-            ToggleRow("Voice announcements", settings.voice) { onChange(current.copy(voice = it)) }
-            ToggleRow("Countdown beeps", settings.beeps) { onChange(current.copy(beeps = it)) }
             Spacer(Modifier.height(12.dp))
         }
 
@@ -194,15 +205,26 @@ private fun RepeatButton(icon: ImageVector, description: String, onClick: () -> 
     }
 }
 
+/** Summary of the exercise list; tap to edit it. */
 @Composable
-private fun ToggleRow(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+private fun ExercisesRow(exercises: List<String>, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 60.dp, top = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
-        Switch(checked = checked, onCheckedChange = onChecked)
+        Icon(Icons.AutoMirrored.Filled.List, null, tint = Indigo, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Exercises", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                if (exercises.isEmpty()) "None. Tap to add (e.g. Push-ups, Squats…)"
+                else "${exercises.size}: " + exercises.joinToString(", "),
+                fontSize = 15.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider(color = Indigo, thickness = 1.dp)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Indigo)
     }
 }
 

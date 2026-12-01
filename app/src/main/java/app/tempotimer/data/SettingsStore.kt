@@ -18,6 +18,11 @@ class SettingsStore(context: Context) {
         coolDown = prefs.getInt("coolDown", d.coolDown),
         voice = prefs.getBoolean("voice", d.voice),
         beeps = prefs.getBoolean("beeps", d.beeps),
+        beepVolume = prefs.getInt("beepVolume", d.beepVolume),
+        voiceVolume = prefs.getInt("voiceVolume", d.voiceVolume),
+        announceNext = prefs.getBoolean("announceNext", d.announceNext),
+        // Names are single-line (see cleanExerciseName), so newline is a safe separator.
+        exercises = prefs.getString("exercises", "").orEmpty().split('\n'),
     ).sanitized()
 
     fun save(s: TimerSettings) {
@@ -31,6 +36,10 @@ class SettingsStore(context: Context) {
             .putInt("coolDown", s.coolDown)
             .putBoolean("voice", s.voice)
             .putBoolean("beeps", s.beeps)
+            .putInt("beepVolume", s.beepVolume)
+            .putInt("voiceVolume", s.voiceVolume)
+            .putBoolean("announceNext", s.announceNext)
+            .putString("exercises", s.exercises.joinToString("\n"))
             .apply()
     }
 }

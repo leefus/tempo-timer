@@ -13,10 +13,18 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 - Pause, skip forward/back, **lock** (disables buttons and back gesture)
 - Countdown beeps (3-2-1) and spoken phase names (system text-to-speech)
 - Keeps running with the screen off (foreground service + wake lock), with pause/skip in the notification
+- **Exercise list**: name your Work intervals (Push-ups, Squats…); they rotate through the cycles,
+  the voice announces them, and rests show/say "Next: …". Add, rename, reorder, delete.
+- **Sound settings** (⚙): separate beep and voice volumes with live preview, on/off switches,
+  "announce next exercise during rest"
 - Settings are remembered between launches
 
+| Sound | Exercises | Exercise (work) | Rest with "Next" |
+|---|---|---|---|
+| ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
+
 ## Install
-Sideload `dist/TempoTimer-1.0.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.1.apk` (enable "Install unknown apps" for your browser/file manager).
 It is signed with a development key; replace with your own keystore before publishing.
 
 ## How the sequence is built
@@ -33,7 +41,10 @@ See `SequenceBuilder` in `model/Workout.kt` and the brute-force check in `Sequen
 ```
 model/Workout.kt        pure logic: settings, sequence builder, formatting (unit-tested)
 engine/TimerEngine.kt   drift-free clock, pause/skip/lock, emits sound cues
-engine/TimerService.kt  foreground service: wake lock, notification, beeps, text-to-speech
+engine/TimerService.kt  foreground service: wake lock, notification, plays cues
+engine/SoundPlayer.kt   beeps + text-to-speech with independent volumes
+ui/SettingsScreen.kt    sound settings
+ui/ExercisesScreen.kt   exercise list editor
 data/SettingsStore.kt   SharedPreferences persistence
 ui/EditorScreen.kt      settings editor
 ui/RunScreen.kt         workout screen

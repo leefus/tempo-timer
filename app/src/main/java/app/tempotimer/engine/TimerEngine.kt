@@ -38,6 +38,10 @@ data class RunState(
     /** Whole seconds shown on screen (rounded up, so a 6s interval starts on "6"). */
     val displaySeconds: Int get() = ((remainingMs + 999) / 1000).toInt()
 
+    /** Upcoming exercise shown during rests ("Next: Squats"). */
+    val nextExercise: String?
+        get() = if (finished || phase == Phase.WORK) null else SequenceBuilder.nextExercise(intervals, index)
+
     val totalMs: Long get() = intervals.sumOf { it.seconds * 1000L }
 
     val elapsedMs: Long
@@ -59,7 +63,8 @@ data class RunState(
 
 /** Sound/voice events, consumed by [TimerService]. */
 sealed interface Cue {
-    data class PhaseStart(val phase: Phase) : Cue
+    /** [next] is the upcoming exercise name (set only for rests, when exercises are named). */
+    data class PhaseStart(val interval: Interval, val next: String?) : Cue
     data class Countdown(val secondsLeft: Int) : Cue
     data object Finished : Cue
 }
@@ -101,7 +106,7 @@ object TimerEngine {
         )
         lastCountdown = -1
         resume()
-        _cues.tryEmit(Cue.PhaseStart(list.first().phase))
+        _cues.tryEmit(phaseCue(list, 0))
     }
 
     fun resume() {
@@ -157,7 +162,7 @@ object TimerEngine {
         endAt = now() + remaining
         lastCountdown = -1
         _state.update { it.copy(index = i, remainingMs = remaining) }
-        if (s.running) _cues.tryEmit(Cue.PhaseStart(s.intervals[i].phase))
+        if (s.running) _cues.tryEmit(phaseCue(s.intervals, i))
     }
 
     private fun finish() {
@@ -177,7 +182,7 @@ object TimerEngine {
             remaining = endAt - now()
             s = s.copy(index = nextIndex)
             lastCountdown = -1
-            _cues.tryEmit(Cue.PhaseStart(s.intervals[nextIndex].phase))
+            _cues.tryEmit(phaseCue(s.intervals, nextIndex))
         }
         val secs = ((remaining + 999) / 1000).toInt()
         val length = s.current?.seconds ?: 0
@@ -187,6 +192,12 @@ object TimerEngine {
             _cues.tryEmit(Cue.Countdown(secs))
         }
         _state.value = s.copy(remainingMs = remaining)
+    }
+
+    private fun phaseCue(list: List<Interval>, i: Int): Cue.PhaseStart {
+        val interval = list[i]
+        val next = if (interval.phase == Phase.WORK) null else SequenceBuilder.nextExercise(list, i)
+        return Cue.PhaseStart(interval, next)
     }
 
     private fun stopTicker() {

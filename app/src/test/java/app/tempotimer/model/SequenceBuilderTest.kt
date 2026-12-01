@@ -41,6 +41,50 @@ class SequenceBuilderTest {
     }
 
     @Test
+    fun `exercises rotate through work intervals and restart each set`() {
+        val s = TimerSettings(prepare = 0, work = 5, rest = 5, cycles = 4, sets = 2, restBetweenSets = 10,
+            exercises = listOf("Push-ups", "Squats", "Burpees"))
+        val work = SequenceBuilder.build(s).filter { it.phase == Phase.WORK }
+        assertEquals(
+            listOf("Push-ups", "Squats", "Burpees", "Push-ups", "Push-ups", "Squats", "Burpees", "Push-ups"),
+            work.map { it.title },
+        )
+        // Rests keep their own label; exercises don't change the count or total time.
+        val list = SequenceBuilder.build(s)
+        assertEquals("Rest", list[1].title)
+        assertEquals(SequenceBuilder.build(s.copy(exercises = emptyList())).size, list.size)
+    }
+
+    @Test
+    fun `next exercise is the following work interval`() {
+        val s = TimerSettings(prepare = 3, work = 5, rest = 5, cycles = 2, sets = 2, restBetweenSets = 10,
+            exercises = listOf("Lunges", "Plank"))
+        val list = SequenceBuilder.build(s) // Prep, Lunges, Rest, Plank, Between, Lunges, Rest, Plank
+        assertEquals("Lunges", SequenceBuilder.nextExercise(list, 0))
+        assertEquals("Plank", SequenceBuilder.nextExercise(list, 2))
+        assertEquals("Lunges", SequenceBuilder.nextExercise(list, 4))
+        assertEquals(null, SequenceBuilder.nextExercise(list, list.lastIndex))
+    }
+
+    @Test
+    fun `no exercises means plain Work`() {
+        assertEquals("Work", SequenceBuilder.build(TimerSettings())[1].title)
+    }
+
+    @Test
+    fun `exercise names are cleaned and blanks dropped`() {
+        val s = TimerSettings(exercises = listOf("  Jumping\n jacks ", "", "   ", "x".repeat(100))).sanitized()
+        assertEquals(listOf("Jumping jacks", "x".repeat(MAX_EXERCISE_NAME)), s.exercises)
+    }
+
+    @Test
+    fun `volumes are clamped`() {
+        val s = TimerSettings(beepVolume = 150, voiceVolume = -5).sanitized()
+        assertEquals(100, s.beepVolume)
+        assertEquals(0, s.voiceVolume)
+    }
+
+    @Test
     fun `settings are clamped`() {
         val s = TimerSettings(work = 0, cycles = 0, sets = 500).sanitized()
         assertEquals(1, s.work)

@@ -8,18 +8,13 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import app.tempotimer.MainActivity
 import app.tempotimer.R
-import app.tempotimer.model.Phase
 import app.tempotimer.model.formatDuration
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -27,7 +22,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /**
  * Keeps the process alive (foreground service + partial wake lock) while a workout runs,
@@ -35,9 +29,7 @@ import java.util.Locale
  */
 class TimerService : Service() {
     private val scope = MainScope()
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
-    private var tones: ToneGenerator? = null
+    private lateinit var sound: SoundPlayer
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -54,19 +46,7 @@ class TimerService : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TempoTimer:workout")
             .apply { setReferenceCounted(false) }
 
-        tones = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 100) }.getOrNull()
-        tts = TextToSpeech(this) { status ->
-            ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) {
-                tts?.language = Locale.getDefault()
-                tts?.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build(),
-                )
-            }
-        }
+        sound = SoundPlayer(this)
 
         scope.launch { TimerEngine.cues.collect(::onCue) }
 
@@ -97,16 +77,22 @@ class TimerService : Service() {
     }
 
     private fun onCue(cue: Cue) {
-        val settings = TimerEngine.state.value.settings
+        val s = TimerEngine.state.value.settings
+        fun beep(b: SoundPlayer.Beep) { if (s.beeps) sound.beep(b, s.beepVolume) }
+        fun say(text: String) { if (s.voice) sound.speak(text, s.voiceVolume) }
         when (cue) {
-            is Cue.Countdown -> if (settings.beeps) tones?.startTone(ToneGenerator.TONE_PROP_BEEP, 150)
+            is Cue.Countdown -> beep(SoundPlayer.Beep.TICK)
             is Cue.PhaseStart -> {
-                if (settings.beeps) tones?.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
-                if (settings.voice) speak(cue.phase.label)
+                beep(SoundPlayer.Beep.PHASE)
+                val next = cue.next
+                say(
+                    if (next != null && s.announceNext) "${cue.interval.title}. Next: $next"
+                    else cue.interval.title,
+                )
             }
             Cue.Finished -> {
-                if (settings.beeps) tones?.startTone(ToneGenerator.TONE_CDMA_CONFIRM, 600)
-                if (settings.voice) speak("Workout complete")
+                beep(SoundPlayer.Beep.DONE)
+                say("Workout complete")
                 // Give the voice time to finish, then let go of the wake lock.
                 scope.launch {
                     delay(3000)
@@ -114,10 +100,6 @@ class TimerService : Service() {
                 }
             }
         }
-    }
-
-    private fun speak(text: String) {
-        if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, text)
     }
 
     private fun createChannel() {
@@ -137,7 +119,7 @@ class TimerService : Service() {
         val next = PendingIntent.getService(
             this, 2, Intent(this, TimerService::class.java).setAction(ACTION_NEXT), PendingIntent.FLAG_IMMUTABLE,
         )
-        val title = if (s.phase == Phase.FINISH) "Finished" else "${s.phase.label} • ${formatDuration(s.displaySeconds)}"
+        val title = if (s.finished) "Finished" else "${s.current?.title} • ${formatDuration(s.displaySeconds)}"
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_timer)
             .setContentTitle(title)
@@ -163,8 +145,7 @@ class TimerService : Service() {
     override fun onDestroy() {
         scope.cancel()
         releaseWakeLock()
-        tts?.shutdown()
-        tones?.release()
+        sound.release()
         super.onDestroy()
     }
 

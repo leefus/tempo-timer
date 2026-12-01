@@ -40,7 +40,20 @@ class ScreenshotTest {
     @Composable
     private fun Run(state: RunState) = RunScreen(state, {}, {}, {}, {}, {}, {})
 
-    @Test fun editor() = shoot("1_editor") { EditorScreen(settings, {}, {}) }
+    private val withExercises = settings.copy(
+        cycles = 4, exercises = listOf("Push-ups", "Squats", "Mountain climbers", "Plank"),
+    )
+    private val exIntervals = SequenceBuilder.build(withExercises)
+    private fun exState(index: Int, remainingSec: Int) = RunState(
+        active = true, intervals = exIntervals, index = index, remainingMs = remainingSec * 1000L,
+        running = true, totalSets = 2, totalCycles = 4, settings = withExercises,
+    )
+
+    @Test fun editor() = shoot("1_editor") { EditorScreen(withExercises, {}, {}, {}, {}) }
+    @Test fun settings() = shoot("6_settings") { SettingsScreen(withExercises, {}, {}, {}, {}) }
+    @Test fun exercises() = shoot("7_exercises") { ExercisesScreen(withExercises.copy(cycles = 6), {}, {}) }
+    @Test fun exerciseWork() = shoot("8_exercise_work") { Run(exState(5, 6)) }
+    @Test fun exerciseRest() = shoot("9_exercise_rest") { Run(exState(6, 4)) }
     @Test fun prepare() = shoot("2_prepare") { Run(runState(0, 6)) }
     @Test fun work() = shoot("3_work") { Run(runState(1, 6)) }
     @Test fun restBetweenSets() = shoot("4_rest_between_sets") { Run(runState(30, 9)) }
