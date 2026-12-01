@@ -30,7 +30,17 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
   left in that part; a high tone = lift, low tone = lower, soft click = hold (+ matching
   vibrations). Choose whether reps start lowering (squat, bench) or lifting (curl, pull-up).
   Common tempos built in (as examples, not prescriptions), plus your own saved tempos.
+- **Saved workouts**: [≡] opens the library (▶ start, ⋮ edit / rename / duplicate / move / delete
+  with undo); [+] saves changes or saves as new. A workout stores its structure (times, sets,
+  exercises, reps + tempo); sound, voice and vibration settings stay app-wide. Starters include
+  Tabata, a VO2 max 4×4 and Zone 2 (from Peter Attia's *Outlive*), EMOM, kumite rounds, and
+  5×5 / 4×10 / 10×10 strength schemes seen in Buff Dudes programs. Each card's note says what
+  comes from the source and which values (e.g. rest times) are placeholders.
 - Settings are remembered between launches
+
+| Workouts | Editor with a workout open |
+|---|---|
+| ![](docs/screenshots/14_workouts.png) | ![](docs/screenshots/15_editor_unsaved.png) |
 
 | Reps mode | Tempo | During a rep |
 |---|---|---|
@@ -41,7 +51,7 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
 ## Install
-Sideload `dist/TempoTimer-1.7.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.8.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built
@@ -76,6 +86,9 @@ ui/TempoScreen.kt       tempo picker
 ui/SettingsScreen.kt    sound settings
 ui/ExercisesScreen.kt   exercise list editor
 data/SettingsStore.kt   SharedPreferences persistence
+data/WorkoutStore.kt    workout library (JSON), starters seeded once
+model/SavedWorkout.kt   workout structure, list operations, starter workouts
+ui/WorkoutsScreen.kt    library screen
 ui/EditorScreen.kt      settings editor
 ui/RunScreen.kt         workout screen
 ```

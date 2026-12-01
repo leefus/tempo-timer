@@ -36,6 +36,13 @@ import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Arrangement
+import app.tempotimer.model.MAX_EXERCISE_NAME
+import app.tempotimer.model.cleanExerciseName
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import app.tempotimer.model.WorkMode
@@ -97,10 +104,20 @@ fun EditorScreen(
     onOpenSettings: () -> Unit,
     onOpenExercises: () -> Unit,
     onOpenTempo: () -> Unit,
+    /** Name of the saved workout open in the editor, or null for unsaved settings. */
+    workoutName: String? = null,
+    /** The editor differs from the open workout (or nothing is open). */
+    unsaved: Boolean = false,
+    onOpenWorkouts: () -> Unit = {},
+    /** Null when there's nothing to update (no open workout, or no changes). */
+    onSaveChanges: (() -> Unit)? = null,
+    onSaveAsNew: (name: String) -> Unit = {},
 ) {
     // Read through rememberUpdatedState so press-and-hold repeats always see the latest value.
     val current by rememberUpdatedState(settings)
     var editing by remember { mutableStateOf<Field?>(null) }
+    var saveMenu by remember { mutableStateOf(false) }
+    var namingNew by remember { mutableStateOf(false) }
 
     val intervals = remember(settings) { SequenceBuilder.build(settings) }
     val summary = "${formatClock(SequenceBuilder.totalSeconds(intervals))} • " +
@@ -113,10 +130,17 @@ fun EditorScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Tempo Timer", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        workoutName ?: "Tempo Timer", color = Color.White, fontSize = 24.sp,
+                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (unsaved && workoutName != null) {
+                        Text("● Unsaved changes", color = Color(0xFFFFD54F), fontSize = 13.sp)
+                    } else if (workoutName == null) {
+                        Text("Not saved as a workout", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+                    }
+                }
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Filled.Settings, "Sound settings", tint = Color.White, modifier = Modifier.size(30.dp))
                 }
@@ -147,15 +171,50 @@ fun EditorScreen(
             Spacer(Modifier.height(12.dp))
         }
 
-        Button(
-            onClick = onStart,
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(64.dp),
+        // Bottom bar: [workouts] [START] [save]
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(64.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(Icons.Filled.PlayArrow, null, Modifier.size(36.dp))
-            Spacer(Modifier.width(12.dp))
-            Text("START", fontSize = 24.sp, letterSpacing = 4.sp)
+            SquareButton(Icons.AutoMirrored.Filled.List, "Workouts", onOpenWorkouts)
+            Button(onClick = onStart, shape = RoundedCornerShape(8.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Icon(Icons.Filled.PlayArrow, null, Modifier.size(36.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("START", fontSize = 24.sp, letterSpacing = 4.sp)
+            }
+            Box {
+                SquareButton(Icons.Filled.Add, "Save workout") { saveMenu = true }
+                DropdownMenu(expanded = saveMenu, onDismissRequest = { saveMenu = false }) {
+                    if (onSaveChanges != null && workoutName != null) {
+                        DropdownMenuItem(
+                            text = { Text("Save changes to \"$workoutName\"") },
+                            onClick = { saveMenu = false; onSaveChanges() },
+                        )
+                    }
+                    DropdownMenuItem(text = { Text("Save as new workout…") }, onClick = { saveMenu = false; namingNew = true })
+                }
+            }
         }
+    }
+
+    if (namingNew) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { namingNew = false },
+            title = { Text("Save as new workout") },
+            text = {
+                OutlinedTextField(
+                    name, { name = it.take(MAX_EXERCISE_NAME) }, singleLine = true,
+                    placeholder = { Text("e.g. Monday kumite") },
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = cleanExerciseName(name).isNotEmpty(), onClick = {
+                    onSaveAsNew(cleanExerciseName(name)); namingNew = false
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { namingNew = false }) { Text("Cancel") } },
+        )
     }
 
     editing?.let { field ->
@@ -220,6 +279,15 @@ private fun RepeatButton(icon: ImageVector, description: String, onClick: () -> 
     ) {
         Icon(icon, description, tint = Color.White, modifier = Modifier.size(32.dp))
     }
+}
+
+/** Square icon button used in the bottom bar. */
+@Composable
+private fun SquareButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, shape = RoundedCornerShape(8.dp),
+        contentPadding = PaddingValues(0.dp), modifier = Modifier.size(64.dp),
+    ) { Icon(icon, description, Modifier.size(36.dp)) }
 }
 
 /** "Work by: Time | Reps" toggle. */

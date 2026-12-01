@@ -25,8 +25,19 @@ import app.tempotimer.ui.SettingsScreen
 import app.tempotimer.ui.TempoScreen
 import app.tempotimer.ui.RunScreen
 import app.tempotimer.ui.TempoTheme
+import app.tempotimer.ui.WorkoutActions
+import app.tempotimer.ui.WorkoutsScreen
+import app.tempotimer.data.WorkoutStore
+import app.tempotimer.model.SavedWorkout
+import app.tempotimer.model.WorkoutList
+import app.tempotimer.model.differsFrom
+import app.tempotimer.model.structure
+import app.tempotimer.model.withStructureOf
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 
-private enum class Screen { EDITOR, SETTINGS, EXERCISES, TEMPO }
+private enum class Screen { EDITOR, SETTINGS, EXERCISES, TEMPO, WORKOUTS }
 
 class MainActivity : ComponentActivity() {
     /** Used for volume previews on the settings screen (the service has its own during workouts). */
@@ -40,6 +51,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = SettingsStore(this)
+        val workoutStore = WorkoutStore(this)
         previewSound = SoundPlayer(this)
         previewHaptics = Haptics(this)
 
@@ -50,9 +62,56 @@ class MainActivity : ComponentActivity() {
                 val update: (TimerSettings) -> Unit = { settings = it; store.save(it) }
                 val run by TimerEngine.state.collectAsStateWithLifecycle()
 
+                // --- Workout library ---------------------------------------------------
+                var workouts by remember { mutableStateOf(workoutStore.load(settings)) }
+                var openId by remember { mutableStateOf(workoutStore.openId) }
+                val open = workouts.firstOrNull { it.id == openId }
+                val unsaved = open == null || settings.differsFrom(open)
+                fun saveList(list: List<SavedWorkout>) { workouts = list; workoutStore.save(list) }
+                fun setOpen(id: String?) { openId = id; workoutStore.openId = id }
+                /** Waiting for "discard unsaved changes?" confirmation: the workout and whether to start it. */
+                var pendingLoad by remember { mutableStateOf<Pair<SavedWorkout, Boolean>?>(null) }
+
                 fun startWorkout() {
+                    askForNotificationsOnce()
                     TimerEngine.start(settings)
                     TimerService.start(this)
+                }
+
+                fun load(w: SavedWorkout, andStart: Boolean) {
+                    update(settings.withStructureOf(w.settings))
+                    setOpen(w.id)
+                    screen = Screen.EDITOR
+                    if (andStart) startWorkout()
+                }
+
+                /** Opening another workout replaces the editor; ask first if that would lose changes. */
+                fun requestLoad(w: SavedWorkout, andStart: Boolean) {
+                    val wouldLoseChanges = unsaved && w.id != openId
+                    if (wouldLoseChanges) pendingLoad = w to andStart else load(w, andStart)
+                }
+
+                val actions = object : WorkoutActions {
+                    override fun start(w: SavedWorkout) = requestLoad(w, andStart = true)
+                    override fun edit(w: SavedWorkout) = requestLoad(w, andStart = false)
+                    override fun rename(w: SavedWorkout, name: String) = saveList(WorkoutList.replace(workouts, w.copy(name = name)))
+                    override fun duplicate(w: SavedWorkout) = saveList(
+                        WorkoutList.insertAfter(
+                            workouts, w.id,
+                            w.copy(id = WorkoutStore.newId(), name = WorkoutList.uniqueName(workouts, "${w.name} copy")),
+                        ),
+                    )
+                    override fun move(w: SavedWorkout, by: Int) = saveList(WorkoutList.move(workouts, w.id, by))
+                    override fun delete(w: SavedWorkout): () -> Unit {
+                        val before = workouts
+                        val wasOpen = openId == w.id
+                        saveList(WorkoutList.remove(workouts, w.id))
+                        if (wasOpen) setOpen(null) // editor keeps its settings, now "not saved"
+                        return {
+                            saveList(before)
+                            if (wasOpen) setOpen(w.id)
+                        }
+                    }
                 }
 
                 if (run.active) {
@@ -62,16 +121,24 @@ class MainActivity : ComponentActivity() {
                         onToggleLock = TimerEngine::toggleLock,
                         onNext = TimerEngine::next,
                         onPrevious = TimerEngine::previous,
-                        onRestart = ::startWorkout,
+                        onRestart = { startWorkout() },
                         onExit = TimerEngine::exit,
                     )
                 } else when (screen) {
                     Screen.EDITOR -> EditorScreen(
                         settings = settings,
                         onChange = update,
-                        onStart = {
-                            askForNotificationsOnce()
-                            startWorkout()
+                        onStart = { startWorkout() },
+                        workoutName = open?.name,
+                        unsaved = unsaved,
+                        onOpenWorkouts = { screen = Screen.WORKOUTS },
+                        onSaveChanges = if (open != null && unsaved) {
+                            { saveList(WorkoutList.replace(workouts, open.copy(settings = settings.structure()))) }
+                        } else null,
+                        onSaveAsNew = { name ->
+                            val w = SavedWorkout(WorkoutStore.newId(), WorkoutList.uniqueName(workouts, name), settings.structure())
+                            saveList(WorkoutList.insertAfter(workouts, openId, w))
+                            setOpen(w.id)
                         },
                         onOpenSettings = { screen = Screen.SETTINGS },
                         onOpenExercises = { screen = Screen.EXERCISES },
@@ -96,6 +163,30 @@ class MainActivity : ComponentActivity() {
                         onChange = update,
                         onBack = { screen = Screen.EDITOR },
                     )
+                    Screen.WORKOUTS -> WorkoutsScreen(
+                        workouts = workouts,
+                        openId = openId,
+                        actions = actions,
+                        onBack = { screen = Screen.EDITOR },
+                    )
+                }
+
+                pendingLoad?.let { (w, andStart) ->
+                    AlertDialog(
+                        onDismissRequest = { pendingLoad = null },
+                        title = { Text("Discard unsaved changes?") },
+                        text = {
+                            Text(
+                                (open?.let { "Your changes to \"${it.name}\" aren't saved. " }
+                                    ?: "The current timer isn't saved as a workout. ") +
+                                    "Opening \"${w.name}\" will replace them.",
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { pendingLoad = null; load(w, andStart) }) { Text("Discard & open") }
+                        },
+                        dismissButton = { TextButton(onClick = { pendingLoad = null }) { Text("Cancel") } },
+                    )
                 }
             }
         }
@@ -104,6 +195,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         previewSound?.release()
         previewSound = null
+        previewHaptics = null
         super.onDestroy()
     }
 

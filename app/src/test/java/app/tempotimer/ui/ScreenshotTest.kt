@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onRoot
 import app.tempotimer.engine.RunState
 import app.tempotimer.model.SequenceBuilder
 import app.tempotimer.model.TimerSettings
+import app.tempotimer.model.structure
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -72,6 +73,22 @@ class ScreenshotTest {
         // 2nd rep, 1.5 s into the 3 s lowering: elapsed 6.5 s of 50 s
         Run(RunState(active = true, intervals = list, index = 1, remainingMs = 43_500, running = true,
             totalSets = 2, totalCycles = 4, settings = tempoSettings))
+    }
+    @Test fun workouts() = shoot("14_workouts") {
+        val list = listOf(app.tempotimer.model.SavedWorkout("mine", "My timer", settings.structure(),
+            "Your settings from before workouts existed.")) +
+            app.tempotimer.model.Starters.list().map { (k, t) -> app.tempotimer.model.SavedWorkout(k, t.name, t.settings.structure(), t.note) }
+        WorkoutsScreen(list, "mine", object : WorkoutActions {
+            override fun start(w: app.tempotimer.model.SavedWorkout) {}
+            override fun edit(w: app.tempotimer.model.SavedWorkout) {}
+            override fun rename(w: app.tempotimer.model.SavedWorkout, name: String) {}
+            override fun duplicate(w: app.tempotimer.model.SavedWorkout) {}
+            override fun move(w: app.tempotimer.model.SavedWorkout, by: Int) {}
+            override fun delete(w: app.tempotimer.model.SavedWorkout): () -> Unit = {}
+        }, {})
+    }
+    @Test fun editorUnsaved() = shoot("15_editor_unsaved") {
+        EditorScreen(settings, {}, {}, {}, {}, {}, workoutName = "Kumite rounds 2:00 / 1:00 × 3", unsaved = true)
     }
     @Test fun prepare() = shoot("2_prepare") { Run(runState(0, 6)) }
     @Test fun work() = shoot("3_work") { Run(runState(1, 6)) }
