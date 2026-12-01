@@ -28,8 +28,8 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
 ## Install
-Sideload `dist/TempoTimer-1.4.apk` (enable "Install unknown apps" for your browser/file manager).
-It is signed with a development key; replace with your own keystore before publishing.
+Sideload `dist/TempoTimer-1.5.apk` (enable "Install unknown apps" for your browser/file manager).
+Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built
 Within a set, Work and Rest alternate but the set **ends on Work**. The trailing Rest is dropped
@@ -67,5 +67,18 @@ ui/RunScreen.kt         workout screen
 ## Build
 ```
 ./gradlew test             # logic tests + renders screenshots to app/build/screenshots
-./gradlew assembleRelease  # APK in app/build/outputs/apk/release
+./gradlew assembleRelease  # APK in app/build/outputs/apk/release (needs the signing key, below)
+tools/verify_signature.sh app/build/outputs/apk/release/app-release.apk
 ```
+
+## Signing
+Release APKs must be signed with the **Tempo Timer release key** (`tempo-timer-release.jks`, alias
+`tempo-timer`), which is kept **outside this repo** by the owner together with its password.
+Android only installs an update over an existing app if both were signed with the same key, so
+never sign a release with any other key.
+
+- Point the build at it with `keystore.properties` (copy `keystore.properties.example`; git-ignored)
+  or the env vars `TEMPO_KEYSTORE` / `TEMPO_KEYSTORE_PASSWORD`. Without it, `assembleRelease` stops.
+- Certificate SHA-256 (public, safe to share):
+  `5A:C8:B0:D9:10:71:CB:85:40:3B:B4:91:BC:C3:42:FA:C9:5B:69:C0:CF:F1:81:4D:51:A0:73:31:3B:92:29:04`
+- `tools/verify_signature.sh` checks an APK against that fingerprint. Run it before sharing an APK.

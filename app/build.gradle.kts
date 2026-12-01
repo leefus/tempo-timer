@@ -1,8 +1,23 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+/*
+ * Release signing. The key lives OUTSIDE the repo; point to it with either
+ *   - keystore.properties in the project root (git-ignored), see keystore.properties.example, or
+ *   - env vars TEMPO_KEYSTORE / TEMPO_KEYSTORE_PASSWORD.
+ * Release builds refuse to run without it, so an APK is never signed with a throwaway key.
+ */
+val signing = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val keystorePath: String? = signing.getProperty("storeFile") ?: System.getenv("TEMPO_KEYSTORE")
+val keystorePassword: String? = signing.getProperty("storePassword") ?: System.getenv("TEMPO_KEYSTORE_PASSWORD")
+val hasReleaseKey = keystorePath != null && keystorePassword != null && file(keystorePath).exists()
 
 android {
     namespace = "app.tempotimer"
@@ -12,8 +27,17 @@ android {
         applicationId = "app.tempotimer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
+    }
+
+    signingConfigs {
+        if (hasReleaseKey) create("release") {
+            storeFile = file(keystorePath!!)
+            storePassword = keystorePassword
+            keyAlias = signing.getProperty("keyAlias") ?: "tempo-timer"
+            keyPassword = keystorePassword // PKCS12: key and store share one password
+        }
     }
 
     buildTypes {
@@ -21,9 +45,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the local debug key so the APK can be sideloaded.
-            // Replace with your own keystore before publishing to a store.
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseKey) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
@@ -63,4 +85,17 @@ dependencies {
 // activity is debug-only), so `./gradlew test` stays green.
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
+}
+
+// Fail loudly instead of producing an unsigned APK or one with the wrong key.
+tasks.configureEach {
+    if (name == "assembleRelease" || name == "packageRelease") {
+        doFirst {
+            if (!hasReleaseKey) throw GradleException(
+                "Release signing key not found. Create keystore.properties (see keystore.properties.example) " +
+                    "or set TEMPO_KEYSTORE and TEMPO_KEYSTORE_PASSWORD. Expected certificate SHA-256: " +
+                    "5A:C8:B0:D9:10:71:CB:85:40:3B:B4:91:BC:C3:42:FA:C9:5B:69:C0:CF:F1:81:4D:51:A0:73:31:3B:92:29:04",
+            )
+        }
+    }
 }
