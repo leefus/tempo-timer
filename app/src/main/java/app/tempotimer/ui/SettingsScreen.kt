@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -38,7 +40,8 @@ import app.tempotimer.model.TimerSettings
 fun SettingsScreen(
     settings: TimerSettings,
     onChange: (TimerSettings) -> Unit,
-    onPreviewBeep: (volume: Int) -> Unit,
+    onPreviewStart: (volume: Int) -> Unit,
+    onPreviewStop: (volume: Int) -> Unit,
     onPreviewVoice: (volume: Int) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -54,8 +57,16 @@ fun SettingsScreen(
                 value = settings.beepVolume,
                 enabled = settings.beeps,
                 onChange = { onChange(current.copy(beepVolume = it)) },
-                onRelease = { onPreviewBeep(current.beepVolume) },
+                onRelease = { onPreviewStart(current.beepVolume) },
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(start = 32.dp)) {
+                OutlinedButton(onClick = { onPreviewStart(current.beepVolume) }, enabled = settings.beeps) {
+                    Text("▶  Work start")
+                }
+                OutlinedButton(onClick = { onPreviewStop(current.beepVolume) }, enabled = settings.beeps) {
+                    Text("▶  Work end")
+                }
+            }
 
             HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Indigo.copy(alpha = 0.3f))
 
@@ -73,7 +84,8 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(16.dp))
             Text(
-                "Volumes are relative to your phone's media volume. Release a slider to hear a preview.",
+                "Work start and work end have their own sounds, so you can tell them apart without looking. " +
+                    "Volumes are relative to your phone's media volume. Release a slider to hear a preview.",
                 fontSize = 14.sp, color = Color.Gray,
             )
         }

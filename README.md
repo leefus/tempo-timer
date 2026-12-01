@@ -12,6 +12,8 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 - Colour-coded run screen with upcoming-interval list and `set/sets•cycle/cycles` counter
 - Pause, skip forward/back, **lock** (disables buttons and back gesture)
 - Countdown beeps (3-2-1) and spoken phase names (system text-to-speech)
+- **Distinct work start / work end sounds**: a rising chirp (or your own recorded "Go!") when Work
+  begins, a falling two-note tone when it ends. Preview both on the Sound screen.
 - Keeps running with the screen off (foreground service + wake lock), with pause/skip in the notification
 - **Exercise list**: name your Work intervals (Push-ups, Squats…); they rotate through the cycles,
   the voice announces them, and rests show/say "Next: …". Add, rename, reorder, delete.
@@ -24,7 +26,7 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
 ## Install
-Sideload `dist/TempoTimer-1.1.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.2.apk` (enable "Install unknown apps" for your browser/file manager).
 It is signed with a development key; replace with your own keystore before publishing.
 
 ## How the sequence is built
@@ -37,12 +39,21 @@ and replaced by *Rest between sets* (or nothing after the last set). Zero-length
 Example: 7 / 6 / 6, 15 cycles, 2 sets, 9 s between → **60 intervals, 06:04**.
 See `SequenceBuilder` in `model/Workout.kt` and the brute-force check in `SequenceBuilderTest`.
 
+## Custom start sound
+Record yourself saying "Go!" (play it back to check it isn't silent), then:
+
+    tools/install_start_sound.sh go.mp3     # trims silence, normalises, rejects silent clips
+    ./gradlew assembleRelease
+
+`tools/make_tones.py` regenerates the default start/stop tones.
+
 ## Project layout
 ```
 model/Workout.kt        pure logic: settings, sequence builder, formatting (unit-tested)
 engine/TimerEngine.kt   drift-free clock, pause/skip/lock, emits sound cues
 engine/TimerService.kt  foreground service: wake lock, notification, plays cues
-engine/SoundPlayer.kt   beeps + text-to-speech with independent volumes
+engine/SoundPlayer.kt   beeps, start/stop clips (SoundPool), text-to-speech
+model/CuePlan.kt        pure rules: which sound/speech for each phase change (unit-tested)
 ui/SettingsScreen.kt    sound settings
 ui/ExercisesScreen.kt   exercise list editor
 data/SettingsStore.kt   SharedPreferences persistence

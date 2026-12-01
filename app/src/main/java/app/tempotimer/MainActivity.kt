@@ -75,7 +75,8 @@ class MainActivity : ComponentActivity() {
                     Screen.SETTINGS -> SettingsScreen(
                         settings = settings,
                         onChange = update,
-                        onPreviewBeep = { previewSound?.beep(SoundPlayer.Beep.PHASE, it) },
+                        onPreviewStart = { previewSound?.playClip(SoundPlayer.Clip.START, it) },
+                        onPreviewStop = { previewSound?.playClip(SoundPlayer.Clip.STOP, it) },
                         onPreviewVoice = { previewSound?.speak("Push-ups", it) },
                         onBack = { screen = Screen.EDITOR },
                     )

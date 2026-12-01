@@ -64,9 +64,9 @@ data class RunState(
 /** Sound/voice events, consumed by [TimerService]. */
 sealed interface Cue {
     /** [next] is the upcoming exercise name (set only for rests, when exercises are named). */
-    data class PhaseStart(val interval: Interval, val next: String?) : Cue
+    data class PhaseStart(val interval: Interval, val next: String?, val endedWork: Boolean) : Cue
     data class Countdown(val secondsLeft: Int) : Cue
-    data object Finished : Cue
+    data class Finished(val endedWork: Boolean) : Cue
 }
 
 /**
@@ -106,7 +106,7 @@ object TimerEngine {
         )
         lastCountdown = -1
         resume()
-        _cues.tryEmit(phaseCue(list, 0))
+        _cues.tryEmit(phaseCue(list, 0, previous = null))
     }
 
     fun resume() {
@@ -156,19 +156,20 @@ object TimerEngine {
 
     private fun jumpTo(target: Int) {
         val s = _state.value
-        if (target >= s.intervals.size) return finish()
+        if (target >= s.intervals.size) return finish(ended = s.current)
         val i = target.coerceAtLeast(0)
         val remaining = s.intervals[i].seconds * 1000L
         endAt = now() + remaining
         lastCountdown = -1
         _state.update { it.copy(index = i, remainingMs = remaining) }
-        if (s.running) _cues.tryEmit(phaseCue(s.intervals, i))
+        if (s.running) _cues.tryEmit(phaseCue(s.intervals, i, previous = s.current))
     }
 
-    private fun finish() {
+    /** [ended] is the interval that was playing, so the right "stop" sound can be chosen. */
+    private fun finish(ended: Interval?) {
         stopTicker()
         _state.update { it.copy(index = it.intervals.size, remainingMs = 0, running = false) }
-        _cues.tryEmit(Cue.Finished)
+        _cues.tryEmit(Cue.Finished(endedWork = ended?.phase == Phase.WORK))
     }
 
     private fun tick() {
@@ -177,12 +178,13 @@ object TimerEngine {
         // Advance through as many intervals as have elapsed (handles a long stall too).
         while (remaining <= 0) {
             val nextIndex = s.index + 1
-            if (nextIndex >= s.intervals.size) return finish()
+            if (nextIndex >= s.intervals.size) return finish(ended = s.current)
             endAt += s.intervals[nextIndex].seconds * 1000L
             remaining = endAt - now()
+            val previous = s.current
             s = s.copy(index = nextIndex)
             lastCountdown = -1
-            _cues.tryEmit(phaseCue(s.intervals, nextIndex))
+            _cues.tryEmit(phaseCue(s.intervals, nextIndex, previous))
         }
         val secs = ((remaining + 999) / 1000).toInt()
         val length = s.current?.seconds ?: 0
@@ -194,10 +196,10 @@ object TimerEngine {
         _state.value = s.copy(remainingMs = remaining)
     }
 
-    private fun phaseCue(list: List<Interval>, i: Int): Cue.PhaseStart {
+    private fun phaseCue(list: List<Interval>, i: Int, previous: Interval?): Cue.PhaseStart {
         val interval = list[i]
         val next = if (interval.phase == Phase.WORK) null else SequenceBuilder.nextExercise(list, i)
-        return Cue.PhaseStart(interval, next)
+        return Cue.PhaseStart(interval, next, endedWork = previous?.phase == Phase.WORK)
     }
 
     private fun stopTicker() {

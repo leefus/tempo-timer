@@ -3,13 +3,18 @@ package app.tempotimer.engine
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.MediaMetadataRetriever
+import android.media.SoundPool
 import android.media.ToneGenerator
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
+import app.tempotimer.R
 import java.util.Locale
 
 /**
- * Beeps and speech, each with its own volume (0..100, relative to the media volume).
+ * Beeps, recorded clips and speech, each with a volume (0..100, relative to the media volume).
  * Used by [TimerService] during a workout and by the settings screen for previews.
  */
 class SoundPlayer(context: Context) {
@@ -19,12 +24,37 @@ class SoundPlayer(context: Context) {
         DONE(ToneGenerator.TONE_CDMA_CONFIRM, 600),
     }
 
+    /** Bundled sounds in res/raw. Replace work_start with a recording (e.g. "Go!") to customise. */
+    enum class Clip(val res: Int) {
+        START(R.raw.work_start),
+        STOP(R.raw.work_stop),
+    }
+
+    private val app = context.applicationContext
+    private val handler = Handler(Looper.getMainLooper())
+    private var pendingSpeech: Runnable? = null
+
+    private val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+
+    // Clips are short and pre-decoded by SoundPool, so they play with almost no delay.
+    private val pool = SoundPool.Builder().setMaxStreams(4).setAudioAttributes(attributes).build()
+    private val clipIds = Clip.entries.associateWith { pool.load(app, it.res, 1) }
+    private val loaded = mutableSetOf<Int>()
+    private val clipLengths = Clip.entries.associateWith { measure(it.res) }
+
     private var tones: ToneGenerator? = null
     private var toneVolume = -1
     private var ttsReady = false
-    private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
+    private val tts: TextToSpeech = TextToSpeech(app) { status ->
         ttsReady = status == TextToSpeech.SUCCESS
         if (ttsReady) configureTts()
+    }
+
+    init {
+        pool.setOnLoadCompleteListener { _, id, status -> if (status == 0) loaded += id }
     }
 
     private fun configureTts() {
@@ -35,6 +65,28 @@ class SoundPlayer(context: Context) {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build(),
         )
+    }
+
+    private fun measure(res: Int): Long = runCatching {
+        app.resources.openRawResourceFd(res).use { fd ->
+            MediaMetadataRetriever().run {
+                try {
+                    setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
+                    extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: 0L
+                } finally {
+                    release()
+                }
+            }
+        }
+    }.getOrDefault(500L)
+
+    fun clipLengthMs(clip: Clip): Long = clipLengths[clip] ?: 0L
+
+    fun playClip(clip: Clip, volume: Int) {
+        val id = clipIds[clip] ?: return
+        if (volume <= 0 || id !in loaded) return
+        val v = volume / 100f
+        pool.play(id, v, v, 1, 0, 1f)
     }
 
     fun beep(beep: Beep, volume: Int) {
@@ -48,15 +100,34 @@ class SoundPlayer(context: Context) {
         tones?.startTone(beep.tone, beep.ms)
     }
 
-    fun speak(text: String, volume: Int) {
-        if (!ttsReady || volume <= 0) return
-        val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume / 100f) }
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, text)
+    /** Speaks [text], optionally after [delayMs] (e.g. once "Go" has finished). Replaces pending speech. */
+    fun speak(text: String, volume: Int, delayMs: Long = 0) {
+        cancelPendingSpeech()
+        if (volume <= 0) return
+        val job = Runnable {
+            pendingSpeech = null
+            if (ttsReady) {
+                val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume / 100f) }
+                tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, text)
+            }
+        }
+        if (delayMs <= 0) job.run() else {
+            pendingSpeech = job
+            handler.postDelayed(job, delayMs)
+        }
+    }
+
+    /** Drops speech still waiting for a clip to finish (e.g. the user skipped ahead). */
+    fun cancelPendingSpeech() {
+        pendingSpeech?.let(handler::removeCallbacks)
+        pendingSpeech = null
     }
 
     fun release() {
+        cancelPendingSpeech()
         tones?.release()
         tones = null
+        pool.release()
         tts.shutdown()
     }
 }

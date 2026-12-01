@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Installs a recording (e.g. you saying "Go!") as the Work-start sound.
+#   tools/install_start_sound.sh path/to/go.mp3 [output_dir]
+# Trims leading/trailing silence so the word lands on the beat, normalises loudness,
+# and refuses recordings that are silent or too long.
+set -euo pipefail
+in="$1"; out="${2:-app/src/main/res/raw}"
+peak=$(ffmpeg -hide_banner -i "$in" -af volumedetect -f null - 2>&1 | sed -n 's/.*max_volume: \(-\?[0-9.]*\) dB/\1/p')
+if [ -z "$peak" ] || awk "BEGIN{exit !($peak < -40)}"; then
+  echo "ERROR: '$in' is silent or nearly silent (peak ${peak:-?} dB). Re-record and play it back first." >&2
+  exit 1
+fi
+tmp=$(mktemp -d)
+ffmpeg -v error -y -i "$in" -ac 1 -ar 44100 \
+  -af "silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.02,areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,areverse,loudnorm=I=-14:TP=-1.5:LRA=7" \
+  "$tmp/work_start.wav"
+len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/work_start.wav")
+if awk "BEGIN{exit !($len > 2.0)}"; then
+  echo "ERROR: after trimming the clip is ${len}s; keep it under 2s (just the word)." >&2; exit 1
+fi
+rm -f "$out"/work_start.*
+mv "$tmp/work_start.wav" "$out/work_start.wav"
+echo "Installed $out/work_start.wav (${len}s, from peak ${peak} dB)"

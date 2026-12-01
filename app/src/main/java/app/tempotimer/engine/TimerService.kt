@@ -15,6 +15,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import app.tempotimer.MainActivity
 import app.tempotimer.R
+import app.tempotimer.model.CuePlan
+import app.tempotimer.model.CuePlanner
+import app.tempotimer.model.Sound
+import app.tempotimer.model.TimerSettings
 import app.tempotimer.model.formatDuration
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -78,21 +82,11 @@ class TimerService : Service() {
 
     private fun onCue(cue: Cue) {
         val s = TimerEngine.state.value.settings
-        fun beep(b: SoundPlayer.Beep) { if (s.beeps) sound.beep(b, s.beepVolume) }
-        fun say(text: String) { if (s.voice) sound.speak(text, s.voiceVolume) }
         when (cue) {
-            is Cue.Countdown -> beep(SoundPlayer.Beep.TICK)
-            is Cue.PhaseStart -> {
-                beep(SoundPlayer.Beep.PHASE)
-                val next = cue.next
-                say(
-                    if (next != null && s.announceNext) "${cue.interval.title}. Next: $next"
-                    else cue.interval.title,
-                )
-            }
-            Cue.Finished -> {
-                beep(SoundPlayer.Beep.DONE)
-                say("Workout complete")
+            is Cue.Countdown -> if (s.beeps) sound.beep(SoundPlayer.Beep.TICK, s.beepVolume)
+            is Cue.PhaseStart -> play(CuePlanner.phaseStart(cue.interval, cue.endedWork, cue.next, s), s)
+            is Cue.Finished -> {
+                play(CuePlanner.finished(cue.endedWork, s), s)
                 // Give the voice time to finish, then let go of the wake lock.
                 scope.launch {
                     delay(3000)
@@ -100,6 +94,19 @@ class TimerService : Service() {
                 }
             }
         }
+    }
+
+    private fun play(plan: CuePlan, s: TimerSettings) {
+        when (plan.sound) {
+            Sound.START -> sound.playClip(SoundPlayer.Clip.START, s.beepVolume)
+            Sound.STOP -> sound.playClip(SoundPlayer.Clip.STOP, s.beepVolume)
+            Sound.PHASE -> sound.beep(SoundPlayer.Beep.PHASE, s.beepVolume)
+            Sound.DONE -> sound.beep(SoundPlayer.Beep.DONE, s.beepVolume)
+            null -> {}
+        }
+        val text = plan.speech ?: return sound.cancelPendingSpeech()
+        val delayMs = if (plan.afterStart) sound.clipLengthMs(SoundPlayer.Clip.START) + 100 else 0
+        sound.speak(text, s.voiceVolume, delayMs)
     }
 
     private fun createChannel() {
