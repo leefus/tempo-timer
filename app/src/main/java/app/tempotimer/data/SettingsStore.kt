@@ -16,6 +16,7 @@ class SettingsStore(context: Context) {
         sets = prefs.getInt("sets", d.sets),
         restBetweenSets = prefs.getInt("restBetweenSets", d.restBetweenSets),
         coolDown = prefs.getInt("coolDown", d.coolDown),
+        gap = prefs.getInt("gap", d.gap),
         voice = prefs.getBoolean("voice", d.voice),
         beeps = prefs.getBoolean("beeps", d.beeps),
         beepVolume = prefs.getInt("beepVolume", d.beepVolume),
@@ -34,6 +35,7 @@ class SettingsStore(context: Context) {
             .putInt("sets", s.sets)
             .putInt("restBetweenSets", s.restBetweenSets)
             .putInt("coolDown", s.coolDown)
+            .putInt("gap", s.gap)
             .putBoolean("voice", s.voice)
             .putBoolean("beeps", s.beeps)
             .putInt("beepVolume", s.beepVolume)

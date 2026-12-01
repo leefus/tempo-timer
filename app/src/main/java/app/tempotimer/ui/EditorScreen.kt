@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.IconButton
@@ -78,6 +79,7 @@ private fun Field.icon(): ImageVector = when (this) {
     Field.SETS -> Icons.Filled.Update
     Field.REST_BETWEEN_SETS -> Icons.Filled.Chair
     Field.COOL_DOWN -> Icons.Filled.AirlineSeatReclineNormal
+    Field.GAP -> Icons.Filled.HourglassEmpty
 }
 
 @Composable
@@ -94,7 +96,7 @@ fun EditorScreen(
 
     val intervals = remember(settings) { SequenceBuilder.build(settings) }
     val summary = "${formatClock(SequenceBuilder.totalSeconds(intervals))} • " +
-        "${intervals.size} intervals • ${settings.sets} ${if (settings.sets == 1) "set" else "sets"}"
+        "${SequenceBuilder.intervalCount(intervals)} intervals • ${settings.sets} ${if (settings.sets == 1) "set" else "sets"}"
 
     Column(Modifier.fillMaxSize().background(Color.White)) {
         // Header

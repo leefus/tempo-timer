@@ -17,6 +17,7 @@ fun Phase.color(): Color = when (this) {
     Phase.REST -> Color(0xFF1565C0)
     Phase.REST_BETWEEN_SETS -> Color(0xFF00838F)
     Phase.COOL_DOWN -> Color(0xFF6A1B9A)
+    Phase.PAUSE -> Color(0xFF455A64)
     Phase.FINISH -> Color(0xFF311B92)
 }
 

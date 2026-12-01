@@ -33,10 +33,25 @@ data class RunState(
 ) {
     val finished: Boolean get() = active && index >= intervals.size
     val current: Interval? get() = intervals.getOrNull(index)
-    val phase: Phase get() = current?.phase ?: Phase.FINISH
+    val inPause: Boolean get() = current?.phase == Phase.PAUSE
 
-    /** Whole seconds shown on screen (rounded up, so a 6s interval starts on "6"). */
-    val displaySeconds: Int get() = ((remainingMs + 999) / 1000).toInt()
+    /** What the screen shows: during a pause, the interval that's about to start. */
+    val shown: Interval? get() = if (inPause) intervals.getOrNull(index + 1) else current
+    val phase: Phase get() = shown?.phase ?: Phase.FINISH
+
+    /**
+     * Whole seconds shown on screen (rounded up, so a 6s interval starts on "6").
+     * During a pause the upcoming interval's full length is held still.
+     */
+    val displaySeconds: Int
+        get() = if (inPause) shown?.seconds ?: 0 else ((remainingMs + 999) / 1000).toInt()
+
+    /** 1-based number of interval [i] as the user sees it (pauses aren't counted). */
+    fun numberOf(i: Int): Int = intervals.take(i + 1).count { it.phase != Phase.PAUSE }
+
+    /** Indices of the real intervals from the shown one onwards (for the list). */
+    val upcomingIndices: List<Int>
+        get() = (index until intervals.size).filter { intervals[it].phase != Phase.PAUSE }
 
     /** Upcoming exercise shown during rests ("Next: Squats"). */
     val nextExercise: String?
@@ -64,7 +79,8 @@ data class RunState(
 /** Sound/voice events, consumed by [TimerService]. */
 sealed interface Cue {
     /** [next] is the upcoming exercise name (set only for rests, when exercises are named). */
-    data class PhaseStart(val interval: Interval, val next: String?, val endedWork: Boolean) : Cue
+    /** [previous] is the phase that just ended (null at the very start). */
+    data class PhaseStart(val interval: Interval, val next: String?, val previous: Phase?) : Cue
     data class Countdown(val secondsLeft: Int) : Cue
     data class Finished(val endedWork: Boolean) : Cue
 }
@@ -135,7 +151,7 @@ object TimerEngine {
     fun next() {
         val s = _state.value
         if (s.locked || s.finished) return
-        jumpTo(s.index + 1)
+        jumpTo(s.nextReal(s.index + 1))
     }
 
     /** Like a music player: restart the interval if more than 2s in, otherwise go back one. */
@@ -144,8 +160,8 @@ object TimerEngine {
         if (s.locked || !s.active) return
         val elapsedInInterval = (s.current?.seconds ?: 0) * 1000L - s.remainingMs
         if (s.finished) jumpTo(s.intervals.lastIndex)
-        else if (elapsedInInterval > 2000 || s.index == 0) jumpTo(s.index)
-        else jumpTo(s.index - 1)
+        else if (!s.inPause && (elapsedInInterval > 2000 || s.index == 0)) jumpTo(s.index)
+        else jumpTo(s.previousReal(s.index - 1))
     }
 
     /** Leave the run screen and drop the workout. */
@@ -196,10 +212,25 @@ object TimerEngine {
         _state.value = s.copy(remainingMs = remaining)
     }
 
+    /** First non-pause index at or after [i] (or intervals.size = finish). */
+    private fun RunState.nextReal(i: Int): Int {
+        var t = i
+        while (t < intervals.size && intervals[t].phase == Phase.PAUSE) t++
+        return t
+    }
+
+    /** Last non-pause index at or before [i] (never below 0). */
+    private fun RunState.previousReal(i: Int): Int {
+        var t = i.coerceAtLeast(0)
+        while (t > 0 && intervals[t].phase == Phase.PAUSE) t--
+        return t
+    }
+
     private fun phaseCue(list: List<Interval>, i: Int, previous: Interval?): Cue.PhaseStart {
         val interval = list[i]
-        val next = if (interval.phase == Phase.WORK) null else SequenceBuilder.nextExercise(list, i)
-        return Cue.PhaseStart(interval, next, endedWork = previous?.phase == Phase.WORK)
+        val next = if (interval.phase == Phase.WORK || interval.phase == Phase.PAUSE) null
+        else SequenceBuilder.nextExercise(list, i)
+        return Cue.PhaseStart(interval, next, previous?.phase)
     }
 
     private fun stopTicker() {

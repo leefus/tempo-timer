@@ -84,7 +84,7 @@ class TimerService : Service() {
         val s = TimerEngine.state.value.settings
         when (cue) {
             is Cue.Countdown -> if (s.beeps) sound.beep(SoundPlayer.Beep.TICK, s.beepVolume)
-            is Cue.PhaseStart -> play(CuePlanner.phaseStart(cue.interval, cue.endedWork, cue.next, s), s)
+            is Cue.PhaseStart -> play(CuePlanner.phaseStart(cue.interval, cue.previous, cue.next, s), s)
             is Cue.Finished -> {
                 play(CuePlanner.finished(cue.endedWork, s), s)
                 // Give the voice time to finish, then let go of the wake lock.
@@ -126,7 +126,7 @@ class TimerService : Service() {
         val next = PendingIntent.getService(
             this, 2, Intent(this, TimerService::class.java).setAction(ACTION_NEXT), PendingIntent.FLAG_IMMUTABLE,
         )
-        val title = if (s.finished) "Finished" else "${s.current?.title} • ${formatDuration(s.displaySeconds)}"
+        val title = if (s.finished) "Finished" else "${s.shown?.title} • ${formatDuration(s.displaySeconds)}"
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_timer)
             .setContentTitle(title)

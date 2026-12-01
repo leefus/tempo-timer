@@ -11,8 +11,17 @@ if [ -z "$peak" ] || awk "BEGIN{exit !($peak < -40)}"; then
   exit 1
 fi
 tmp=$(mktemp -d)
+# Trim: start at -50 dB so soft consonants ("H" of "Hajime") survive, end at -55 dB so the
+# word's tail decays naturally. Room noise is usually well below these.
 ffmpeg -v error -y -i "$in" -ac 1 -ar 44100 \
-  -af "silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.02,areverse,silenceremove=start_periods=1:start_threshold=-40dB:start_silence=0.05,areverse,loudnorm=I=-14:TP=-1.5:LRA=7" \
+  -af "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.06,areverse" \
+  "$tmp/trim.wav"
+# Peak-normalise to -1 dB (loudness filters misbehave on sub-second clips) + 10 ms fades vs clicks.
+tpeak=$(ffmpeg -hide_banner -i "$tmp/trim.wav" -af volumedetect -f null - 2>&1 | sed -n 's/.*max_volume: \(-\?[0-9.]*\) dB/\1/p')
+gain=$(awk "BEGIN{print -1 - ($tpeak)}")
+tlen=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/trim.wav")
+ffmpeg -v error -y -i "$tmp/trim.wav" \
+  -af "volume=${gain}dB,afade=t=in:d=0.01,afade=t=out:st=$(awk "BEGIN{print $tlen-0.01}"):d=0.01" \
   "$tmp/work_start.wav"
 len=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/work_start.wav")
 if awk "BEGIN{exit !($len > 2.0)}"; then

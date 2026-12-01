@@ -7,6 +7,8 @@ enum class Phase(val label: String) {
     REST("Rest"),
     REST_BETWEEN_SETS("Rest between sets"),
     COOL_DOWN("Cool down"),
+    /** Silent gap between two intervals; the screen shows the upcoming interval meanwhile. */
+    PAUSE("Pause"),
     FINISH("Finish"),
 }
 
@@ -19,6 +21,8 @@ data class TimerSettings(
     val sets: Int = 1,
     val restBetweenSets: Int = 60,
     val coolDown: Int = 0,
+    /** Silent pause inserted between every two intervals (0 = none). */
+    val gap: Int = 1,
     val voice: Boolean = true,
     val beeps: Boolean = true,
     /** 0..100, relative to the phone's media volume. */
@@ -38,6 +42,7 @@ data class TimerSettings(
         Field.SETS -> sets
         Field.REST_BETWEEN_SETS -> restBetweenSets
         Field.COOL_DOWN -> coolDown
+        Field.GAP -> gap
     }
 
     /** Returns a copy with [field] set to [value], clamped to the field's legal range. */
@@ -51,6 +56,7 @@ data class TimerSettings(
             Field.SETS -> copy(sets = v)
             Field.REST_BETWEEN_SETS -> copy(restBetweenSets = v)
             Field.COOL_DOWN -> copy(coolDown = v)
+            Field.GAP -> copy(gap = v)
         }
     }
 
@@ -71,6 +77,7 @@ enum class Field(val label: String, val isDuration: Boolean, val min: Int, val m
     SETS("Sets", false, 1, MAX_COUNT),
     REST_BETWEEN_SETS("Rest between sets", true, 0, MAX_SECONDS),
     COOL_DOWN("Cool down", true, 0, MAX_SECONDS),
+    GAP("Pause between intervals", true, 0, 60),
 }
 
 const val MAX_SECONDS = 99 * 60 + 59
@@ -106,7 +113,28 @@ object SequenceBuilder {
      * The trailing Rest is dropped, because "Rest between sets" (or the end of the workout)
      * takes its place. Zero-length intervals are skipped entirely.
      */
-    fun build(settings: TimerSettings): List<Interval> = buildList {
+    /**
+     * The full timeline the engine plays: [baseIntervals] with a silent PAUSE of `gap` seconds
+     * between every two of them (never before the first or after the last). A pause carries
+     * the set/cycle of the interval it leads into, so the counter shows what's coming.
+     */
+    fun build(settings: TimerSettings): List<Interval> {
+        val base = baseIntervals(settings)
+        val gap = settings.sanitized().gap
+        if (gap == 0) return base
+        return buildList {
+            base.forEachIndexed { i, interval ->
+                if (i > 0) add(Interval(Phase.PAUSE, gap, interval.set, interval.cycle))
+                add(interval)
+            }
+        }
+    }
+
+    /** Number of real (non-pause) intervals, as shown to the user. */
+    fun intervalCount(intervals: List<Interval>): Int = intervals.count { it.phase != Phase.PAUSE }
+
+    /** The workout's intervals without pauses. */
+    fun baseIntervals(settings: TimerSettings): List<Interval> = buildList {
         val s = settings.sanitized()
         if (s.prepare > 0) add(Interval(Phase.PREPARE, s.prepare, 1, 1))
         for (set in 1..s.sets) {

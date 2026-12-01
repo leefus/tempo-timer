@@ -81,7 +81,7 @@ fun RunScreen(
                 if (state.locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
                 if (state.locked) "Unlock" else "Lock", enabled = true, onClick = onToggleLock,
             )
-            val title = state.current?.title ?: state.phase.label
+            val title = state.shown?.title ?: state.phase.label
             Text(
                 title,
                 color = Color.White,
@@ -123,10 +123,12 @@ fun RunScreen(
             if (state.finished) {
                 item { ListRow("Finish", highlighted = true, color = background) }
             } else {
-                val upcoming = state.intervals.drop(state.index)
-                itemsIndexed(upcoming, key = { i, _ -> state.index + i }) { i, interval ->
+                // Pauses are hidden; during one, the upcoming interval is highlighted.
+                val upcoming = state.upcomingIndices
+                itemsIndexed(upcoming, key = { _, idx -> idx }) { i, idx ->
+                    val interval = state.intervals[idx]
                     ListRow(
-                        "${state.index + i + 1}. ${interval.title}: ${formatDuration(interval.seconds)}",
+                        "${state.numberOf(idx)}. ${interval.title}: ${formatDuration(interval.seconds)}",
                         highlighted = i == 0,
                         color = background,
                     )

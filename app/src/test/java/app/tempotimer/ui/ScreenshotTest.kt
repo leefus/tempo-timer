@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
-    private val settings = TimerSettings(7, 6, 6, 15, 2, 9, 0)
+    private val settings = TimerSettings(7, 6, 6, 15, 2, 9, 0, gap = 0)
     private val intervals = SequenceBuilder.build(settings)
 
     private fun runState(index: Int, remainingSec: Int) = RunState(
@@ -54,6 +54,12 @@ class ScreenshotTest {
     @Test fun exercises() = shoot("7_exercises") { ExercisesScreen(withExercises.copy(cycles = 6), {}, {}) }
     @Test fun exerciseWork() = shoot("8_exercise_work") { Run(exState(5, 6)) }
     @Test fun exerciseRest() = shoot("9_exercise_rest") { Run(exState(6, 4)) }
+    @Test fun pauseBeforeWork() = shoot("10_pause") {
+        val withGap = withExercises.copy(gap = 1)
+        val list = SequenceBuilder.build(withGap) // Prep, Pause, Push-ups, ...
+        Run(RunState(active = true, intervals = list, index = 1, remainingMs = 600, running = true,
+            totalSets = 2, totalCycles = 4, settings = withGap))
+    }
     @Test fun prepare() = shoot("2_prepare") { Run(runState(0, 6)) }
     @Test fun work() = shoot("3_work") { Run(runState(1, 6)) }
     @Test fun restBetweenSets() = shoot("4_rest_between_sets") { Run(runState(30, 9)) }
