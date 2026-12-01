@@ -37,10 +37,24 @@ data class TimerSettings(
     val announceNext: Boolean = true,
     /** Names assigned to Work intervals in rotation. Empty = plain "Work". */
     val exercises: List<String> = emptyList(),
+    /** TIME: Work lasts [work] seconds. REPS: Work lasts [reps] × [tempo] seconds. */
+    val workMode: WorkMode = WorkMode.TIME,
+    val reps: Int = 10,
+    val tempo: Tempo = Tempo.DEFAULT,
+    val startWith: StartWith = StartWith.LOWERING,
+    /** Tempos the user saved, shown under the presets. */
+    val customTempos: List<NamedTempo> = emptyList(),
 ) {
+    /** Length of one Work interval in seconds, whichever mode is active. */
+    val workSeconds: Int
+        get() = if (workMode == WorkMode.REPS) reps * tempo.sanitized().total else work
+
+    val usesTempo: Boolean get() = workMode == WorkMode.REPS
+
     operator fun get(field: Field): Int = when (field) {
         Field.PREPARE -> prepare
         Field.WORK -> work
+        Field.REPS -> reps
         Field.REST -> rest
         Field.CYCLES -> cycles
         Field.SETS -> sets
@@ -55,6 +69,7 @@ data class TimerSettings(
         return when (field) {
             Field.PREPARE -> copy(prepare = v)
             Field.WORK -> copy(work = v)
+            Field.REPS -> copy(reps = v)
             Field.REST -> copy(rest = v)
             Field.CYCLES -> copy(cycles = v)
             Field.SETS -> copy(sets = v)
@@ -69,6 +84,11 @@ data class TimerSettings(
         beepVolume = beepVolume.coerceIn(0, 100),
         voiceVolume = voiceVolume.coerceIn(0, 100),
         exercises = exercises.map(::cleanExerciseName).filter { it.isNotEmpty() }.take(MAX_EXERCISES),
+        tempo = tempo.sanitized(),
+        customTempos = customTempos
+            .map { NamedTempo(cleanExerciseName(it.name), it.tempo.sanitized()) }
+            .filter { it.name.isNotEmpty() }
+            .take(MAX_CUSTOM_TEMPOS),
     )
 }
 
@@ -76,6 +96,7 @@ data class TimerSettings(
 enum class Field(val label: String, val isDuration: Boolean, val min: Int, val max: Int) {
     PREPARE("Prepare", true, 0, MAX_SECONDS),
     WORK("Work", true, 1, MAX_SECONDS),
+    REPS("Reps", false, 1, MAX_COUNT),
     REST("Rest", true, 0, MAX_SECONDS),
     CYCLES("Cycles", false, 1, MAX_COUNT),
     SETS("Sets", false, 1, MAX_COUNT),
@@ -87,6 +108,7 @@ enum class Field(val label: String, val isDuration: Boolean, val min: Int, val m
 const val MAX_SECONDS = 99 * 60 + 59
 const val MAX_COUNT = 99
 const val MAX_EXERCISES = 99
+const val MAX_CUSTOM_TEMPOS = 30
 const val MAX_EXERCISE_NAME = 40
 
 /** Single line, trimmed, length-limited (also keeps the saved format simple). */
@@ -143,7 +165,7 @@ object SequenceBuilder {
         if (s.prepare > 0) add(Interval(Phase.PREPARE, s.prepare, 1, 1))
         for (set in 1..s.sets) {
             for (cycle in 1..s.cycles) {
-                add(Interval(Phase.WORK, s.work, set, cycle, exerciseFor(s, cycle)))
+                add(Interval(Phase.WORK, s.workSeconds, set, cycle, exerciseFor(s, cycle)))
                 if (cycle < s.cycles && s.rest > 0) add(Interval(Phase.REST, s.rest, set, cycle))
             }
             if (set < s.sets && s.restBetweenSets > 0) {

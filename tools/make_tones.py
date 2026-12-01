@@ -36,4 +36,18 @@ out = args[0] if args else "app/src/main/res/raw"
 if "--chirp" in sys.argv:
     write(f"{out}/work_start.wav", note(784, 120) + silence(30) + note(1175, 220))   # G5 -> D6, up
 write(f"{out}/work_stop.wav", note(880, 160) + silence(40) + note(440, 380))     # A5 -> A4, down
+
+# Tempo (per-rep) cues: short, so they fit even 1-second parts.
+def quiet(samples, level):  # peak level relative to the -1 dBFS cue sounds
+    return [s * level for s in samples]
+
+write(f"{out}/rep_up.wav", note(1319, 110))                          # E6, high: start lifting
+write(f"{out}/rep_down.wav", note(330, 140))                         # E4, low: start lowering
+# hold: soft woodblock-like click (fast decay), written quieter than the other cues
+click = [math.sin(2 * math.pi * 1800 * i / RATE) * math.exp(-i / (0.004 * RATE)) for i in range(int(RATE * 0.03))]
+with wave.open(f"{out}/rep_hold.wav", "wb") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE)
+    peak = 10 ** (-9 / 20)  # -9 dBFS: noticeably softer than up/down
+    top = max(abs(x) for x in click)
+    w.writeframes(b"".join(struct.pack("<h", int(x * peak / top * 32767)) for x in click))
 print("ok")

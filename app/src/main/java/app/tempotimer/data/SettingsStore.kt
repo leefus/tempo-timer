@@ -1,7 +1,10 @@
 package app.tempotimer.data
 
 import android.content.Context
+import app.tempotimer.model.NamedTempo
+import app.tempotimer.model.Tempo
 import app.tempotimer.model.TimerSettings
+import app.tempotimer.model.cleanExerciseName
 
 /** Persists the editor values between launches. */
 class SettingsStore(context: Context) {
@@ -44,6 +47,15 @@ class SettingsStore(context: Context) {
         vibrate = prefs.getBoolean("vibrate", d.vibrate),
         // Names are single-line (see cleanExerciseName), so newline is a safe separator.
         exercises = prefs.getString("exercises", "").orEmpty().split('\n'),
+        workMode = enumOr(prefs.getString("workMode", null), d.workMode),
+        reps = prefs.getInt("reps", d.reps),
+        tempo = prefs.getString("tempo", null)?.let(Tempo::parse) ?: d.tempo,
+        startWith = enumOr(prefs.getString("startWith", null), d.startWith),
+        // One "name<TAB>3-1-X-0" per line. Names are single-line and tab-free (cleanExerciseName).
+        customTempos = prefs.getString("customTempos", "").orEmpty().lines().mapNotNull { line ->
+            val (name, notation) = line.split('\t').takeIf { it.size == 2 } ?: return@mapNotNull null
+            Tempo.parse(notation)?.let { NamedTempo(name, it) }
+        },
     ).sanitized()
 
     fun save(s: TimerSettings) {
@@ -64,7 +76,15 @@ class SettingsStore(context: Context) {
             .putBoolean("duckMusic", s.duckMusic)
             .putBoolean("vibrate", s.vibrate)
             .putString("exercises", s.exercises.joinToString("\n"))
+            .putString("workMode", s.workMode.name)
+            .putInt("reps", s.reps)
+            .putString("tempo", s.tempo.notation)
+            .putString("startWith", s.startWith.name)
+            .putString("customTempos", s.customTempos.joinToString("\n") { "${cleanExerciseName(it.name)}\t${it.tempo.notation}" })
             .putInt("schemaVersion", SCHEMA_VERSION)
             .apply()
     }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        enumValues<E>().firstOrNull { it.name == name } ?: default
 }

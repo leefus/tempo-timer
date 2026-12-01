@@ -31,6 +31,9 @@ class SoundPlayer(context: Context) {
     enum class Clip(val res: Int) {
         START(R.raw.work_start),
         STOP(R.raw.work_stop),
+        REP_UP(R.raw.rep_up),
+        REP_DOWN(R.raw.rep_down),
+        REP_HOLD(R.raw.rep_hold),
     }
 
     private val app = context.applicationContext
@@ -87,7 +90,7 @@ class SoundPlayer(context: Context) {
     }
 
     // Clips are short and pre-decoded by SoundPool, so they play with almost no delay.
-    private val pool = SoundPool.Builder().setMaxStreams(4).setAudioAttributes(attributes).build()
+    private val pool = SoundPool.Builder().setMaxStreams(6).setAudioAttributes(attributes).build()
     private val clipIds = Clip.entries.associateWith { pool.load(app, it.res, 1) }
     private val loaded = mutableSetOf<Int>()
     private val clipLengths = Clip.entries.associateWith { measure(it.res) }

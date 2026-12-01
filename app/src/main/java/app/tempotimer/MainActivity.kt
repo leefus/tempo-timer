@@ -22,10 +22,11 @@ import app.tempotimer.model.TimerSettings
 import app.tempotimer.ui.EditorScreen
 import app.tempotimer.ui.ExercisesScreen
 import app.tempotimer.ui.SettingsScreen
+import app.tempotimer.ui.TempoScreen
 import app.tempotimer.ui.RunScreen
 import app.tempotimer.ui.TempoTheme
 
-private enum class Screen { EDITOR, SETTINGS, EXERCISES }
+private enum class Screen { EDITOR, SETTINGS, EXERCISES, TEMPO }
 
 class MainActivity : ComponentActivity() {
     /** Used for volume previews on the settings screen (the service has its own during workouts). */
@@ -74,6 +75,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenSettings = { screen = Screen.SETTINGS },
                         onOpenExercises = { screen = Screen.EXERCISES },
+                        onOpenTempo = { screen = Screen.TEMPO },
                     )
                     Screen.SETTINGS -> SettingsScreen(
                         settings = settings,
@@ -82,6 +84,11 @@ class MainActivity : ComponentActivity() {
                         onPreviewStop = { previewSound?.playClip(SoundPlayer.Clip.STOP, it) },
                         onPreviewVoice = { previewSound?.speak("Push-ups", it) },
                         onPreviewVibration = { previewHaptics?.play(it) },
+                        onBack = { screen = Screen.EDITOR },
+                    )
+                    Screen.TEMPO -> TempoScreen(
+                        settings = settings,
+                        onChange = update,
                         onBack = { screen = Screen.EDITOR },
                     )
                     Screen.EXERCISES -> ExercisesScreen(

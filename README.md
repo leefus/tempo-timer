@@ -24,14 +24,24 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 - **Lowers your music** briefly during each cue (Android audio ducking), then restores it
 - **Vibration** (on by default): long buzz = work start, two short = work end, tiny ticks = 3-2-1,
   three = finished. Works with beeps off for silent training
+- **Reps + tempo** mode for strength training: set reps and a 4-part tempo in standard
+  notation (lowering first: `down-pause-up-pause`, e.g. 3-1-1-0; `X` = explosive, timed as 1 s).
+  Work lasts reps × tempo. During a set the screen shows *Rep 3/10 · ↓ DOWN* with the seconds
+  left in that part; a high tone = lift, low tone = lower, soft click = hold (+ matching
+  vibrations). Choose whether reps start lowering (squat, bench) or lifting (curl, pull-up).
+  Common tempos built in (as examples, not prescriptions), plus your own saved tempos.
 - Settings are remembered between launches
+
+| Reps mode | Tempo | During a rep |
+|---|---|---|
+| ![](docs/screenshots/11_editor_reps.png) | ![](docs/screenshots/12_tempo.png) | ![](docs/screenshots/13_run_rep.png) |
 
 | Sound | Exercises | Exercise (work) | Rest with "Next" |
 |---|---|---|---|
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
 ## Install
-Sideload `dist/TempoTimer-1.6.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.7.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built
@@ -60,7 +70,9 @@ engine/TimerEngine.kt   drift-free clock, pause/skip/lock, emits sound cues
 engine/TimerService.kt  foreground service: wake lock, notification, plays cues
 engine/SoundPlayer.kt   beeps, start/stop clips (SoundPool), text-to-speech, music ducking
 engine/Haptics.kt       vibration patterns
-model/CuePlan.kt        pure rules: which sound/speech for each phase change (unit-tested)
+model/CuePlan.kt        pure rules: which sound/speech/vibration for each moment (unit-tested)
+model/Tempo.kt          tempo notation, presets, RepClock (rep + part from elapsed time)
+ui/TempoScreen.kt       tempo picker
 ui/SettingsScreen.kt    sound settings
 ui/ExercisesScreen.kt   exercise list editor
 data/SettingsStore.kt   SharedPreferences persistence

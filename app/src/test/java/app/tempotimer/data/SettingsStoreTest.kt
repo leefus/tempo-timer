@@ -56,4 +56,33 @@ class SettingsStoreTest {
         assertEquals(false, again.vibrate)
         assertEquals(false, again.duckMusic)
     }
+
+    @Test fun `tempo settings and custom tempos survive a restart`() {
+        val store = SettingsStore(context)
+        val s = store.load().copy(
+            workMode = app.tempotimer.model.WorkMode.REPS, reps = 8,
+            tempo = app.tempotimer.model.Tempo(3, 1, 1, 0, explosive = true),
+            startWith = app.tempotimer.model.StartWith.LIFTING,
+            customTempos = listOf(
+                app.tempotimer.model.NamedTempo("Squat day", app.tempotimer.model.Tempo(4, 1, 1, 0)),
+                app.tempotimer.model.NamedTempo("Curls\tslow", app.tempotimer.model.Tempo(2, 0, 3, 1)), // tab gets cleaned
+            ),
+        )
+        store.save(s)
+        val back = SettingsStore(context).load()
+        assertEquals(app.tempotimer.model.WorkMode.REPS, back.workMode)
+        assertEquals(8, back.reps)
+        assertEquals("3-1-X-0", back.tempo.notation)
+        assertEquals(app.tempotimer.model.StartWith.LIFTING, back.startWith)
+        assertEquals(listOf("Squat day" to "4-1-1-0", "Curls slow" to "2-0-3-1"),
+            back.customTempos.map { it.name to it.tempo.notation })
+    }
+
+    @Test fun `older installs default to time mode and the 1-1-1-1 tempo`() {
+        oldInstall(80)
+        val s = SettingsStore(context).load()
+        assertEquals(app.tempotimer.model.WorkMode.TIME, s.workMode)
+        assertEquals("1-1-1-1", s.tempo.notation)
+        assertEquals(30, s.workSeconds)
+    }
 }

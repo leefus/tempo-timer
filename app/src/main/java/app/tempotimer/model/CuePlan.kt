@@ -1,7 +1,7 @@
 package app.tempotimer.model
 
 /** Which sound to play for a moment in the workout. */
-enum class Sound { START, STOP, PHASE, DONE }
+enum class Sound { START, STOP, PHASE, DONE, REP_UP, REP_DOWN, REP_HOLD }
 
 /**
  * Vibration patterns, distinguishable without looking. [timings] alternate off/on in ms
@@ -12,6 +12,9 @@ enum class Haptic(val timings: LongArray) {
     STOP(longArrayOf(0, 150, 120, 150)),                 // two short: stop
     TICK(longArrayOf(0, 40)),                            // tiny tick: 3, 2, 1
     DONE(longArrayOf(0, 250, 150, 250, 150, 250)),       // three: finished
+    REP_UP(longArrayOf(0, 90)),                          // tempo: start lifting
+    REP_DOWN(longArrayOf(0, 40, 60, 40)),                // tempo: start lowering (double tap)
+    REP_HOLD(longArrayOf(0, 20)),                        // tempo: hold (faint)
 }
 
 /**
@@ -70,6 +73,24 @@ object CuePlanner {
         }
         return CuePlan(sound, speech, afterStart = sound == Sound.START && speech != null, haptic = haptic)
     }
+
+    /**
+     * A new part of a rep begins inside a tempo set. High tone = lift, low tone = lower,
+     * soft click = hold; vibration mirrors it. Follows the Beeps and Vibrate switches.
+     */
+    fun repPart(part: RepPart, s: TimerSettings): CuePlan = CuePlan(
+        sound = if (!s.beeps) null else when (part) {
+            RepPart.UP -> Sound.REP_UP
+            RepPart.DOWN -> Sound.REP_DOWN
+            RepPart.BOTTOM_HOLD, RepPart.TOP_HOLD -> Sound.REP_HOLD
+        },
+        speech = null,
+        haptic = if (!s.vibrate) null else when (part) {
+            RepPart.UP -> Haptic.REP_UP
+            RepPart.DOWN -> Haptic.REP_DOWN
+            RepPart.BOTTOM_HOLD, RepPart.TOP_HOLD -> Haptic.REP_HOLD
+        },
+    )
 
     /** The 3-2-1 ticks. */
     fun countdown(s: TimerSettings): CuePlan = CuePlan(

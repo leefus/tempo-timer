@@ -33,6 +33,12 @@ import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import app.tempotimer.model.WorkMode
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.IconButton
@@ -78,6 +84,7 @@ private fun Field.icon(): ImageVector = when (this) {
     Field.CYCLES -> Icons.Filled.Repeat
     Field.SETS -> Icons.Filled.Update
     Field.REST_BETWEEN_SETS -> Icons.Filled.Chair
+    Field.REPS -> Icons.Filled.Tag
     Field.COOL_DOWN -> Icons.Filled.AirlineSeatReclineNormal
     Field.GAP -> Icons.Filled.HourglassEmpty
 }
@@ -89,6 +96,7 @@ fun EditorScreen(
     onStart: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenExercises: () -> Unit,
+    onOpenTempo: () -> Unit,
 ) {
     // Read through rememberUpdatedState so press-and-hold repeats always see the latest value.
     val current by rememberUpdatedState(settings)
@@ -121,13 +129,20 @@ fun EditorScreen(
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             for (field in Field.entries) {
+                // Time mode shows Work seconds; Reps mode shows Reps + Tempo instead.
+                if (field == Field.WORK) WorkModeRow(settings.workMode) { onChange(current.copy(workMode = it)) }
+                if (field == Field.WORK && settings.usesTempo) continue
+                if (field == Field.REPS && !settings.usesTempo) continue
                 SettingRow(
                     field = field,
                     value = settings[field],
                     onStep = { delta -> onChange(current.with(field, current[field] + delta)) },
                     onEdit = { editing = field },
                 )
-                if (field == Field.WORK) ExercisesRow(settings.exercises, onOpenExercises)
+                if (field == Field.REPS) TempoRow(settings, onOpenTempo)
+                if (field == Field.REPS || (field == Field.WORK && !settings.usesTempo)) {
+                    ExercisesRow(settings.exercises, onOpenExercises)
+                }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -204,6 +219,51 @@ private fun RepeatButton(icon: ImageVector, description: String, onClick: () -> 
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = Color.White, modifier = Modifier.size(32.dp))
+    }
+}
+
+/** "Work by: Time | Reps" toggle. */
+@Composable
+private fun WorkModeRow(mode: WorkMode, onSelect: (WorkMode) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 60.dp, top = 8.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Work by", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.width(12.dp))
+        SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+            listOf(WorkMode.TIME to "Time", WorkMode.REPS to "Reps + tempo").forEachIndexed { i, (m, label) ->
+                SegmentedButton(
+                    selected = mode == m,
+                    onClick = { onSelect(m) },
+                    shape = SegmentedButtonDefaults.itemShape(i, 2),
+                ) { Text(label, fontSize = 14.sp) }
+            }
+        }
+    }
+}
+
+/** Current tempo summary; tap to change it. */
+@Composable
+private fun TempoRow(settings: TimerSettings, onClick: () -> Unit) {
+    val t = settings.tempo
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Speed, null, tint = Indigo, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Tempo  ${t.notation}", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                "↓${t.down} ‖${t.bottom} ↑${if (t.explosive) "X" else t.up} ‖${t.top} · ${t.total}s/rep · " +
+                    "starts ${settings.startWith.label.lowercase()}",
+                fontSize = 14.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider(color = Indigo, thickness = 1.dp)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Indigo)
     }
 }
 

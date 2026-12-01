@@ -3,6 +3,9 @@ package app.tempotimer.engine
 import android.os.SystemClock
 import app.tempotimer.model.Interval
 import app.tempotimer.model.Phase
+import app.tempotimer.model.RepClock
+import app.tempotimer.model.RepPart
+import app.tempotimer.model.RepPosition
 import app.tempotimer.model.SequenceBuilder
 import app.tempotimer.model.TimerSettings
 import kotlinx.coroutines.Job
@@ -44,7 +47,18 @@ data class RunState(
      * During a pause the upcoming interval's full length is held still.
      */
     val displaySeconds: Int
-        get() = if (inPause) shown?.seconds ?: 0 else ((remainingMs + 999) / 1000).toInt()
+        get() = when {
+            inPause -> shown?.seconds ?: 0
+            else -> repPosition?.partSecondsLeft ?: ((remainingMs + 999) / 1000).toInt()
+        }
+
+    /** Inside a tempo (reps) Work interval: which rep and part we're in. Null otherwise. */
+    val repPosition: RepPosition?
+        get() {
+            val c = current ?: return null
+            if (c.phase != Phase.WORK || !settings.usesTempo) return null
+            return RepClock.at(c.seconds * 1000L - remainingMs, settings.tempo, settings.startWith, settings.reps)
+        }
 
     /** 1-based number of interval [i] as the user sees it (pauses aren't counted). */
     fun numberOf(i: Int): Int = intervals.take(i + 1).count { it.phase != Phase.PAUSE }
@@ -78,10 +92,14 @@ data class RunState(
 
 /** Sound/voice events, consumed by [TimerService]. */
 sealed interface Cue {
-    /** [next] is the upcoming exercise name (set only for rests, when exercises are named). */
-    /** [previous] is the phase that just ended (null at the very start). */
+    /**
+     * [next] is the upcoming exercise name (set only for rests, when exercises are named).
+     * [previous] is the phase that just ended (null at the very start).
+     */
     data class PhaseStart(val interval: Interval, val next: String?, val previous: Phase?) : Cue
     data class Countdown(val secondsLeft: Int) : Cue
+    /** A new part of a rep begins (tempo sets only; not the set's first part, "Hajime" covers it). */
+    data class RepPartStart(val part: RepPart, val rep: Int) : Cue
     data class Finished(val endedWork: Boolean) : Cue
 }
 
@@ -104,6 +122,8 @@ object TimerEngine {
     private var ticker: Job? = null
     private var endAt = 0L
     private var lastCountdown = -1
+    /** Last (rep, part) announced in a tempo set, to fire each part change exactly once. */
+    private var lastRepKey = -1
 
     private fun now() = SystemClock.elapsedRealtime()
 
@@ -121,6 +141,7 @@ object TimerEngine {
             settings = s,
         )
         lastCountdown = -1
+        lastRepKey = -1
         resume()
         _cues.tryEmit(phaseCue(list, 0, previous = null))
     }
@@ -177,6 +198,7 @@ object TimerEngine {
         val remaining = s.intervals[i].seconds * 1000L
         endAt = now() + remaining
         lastCountdown = -1
+        lastRepKey = -1
         _state.update { it.copy(index = i, remainingMs = remaining) }
         if (s.running) _cues.tryEmit(phaseCue(s.intervals, i, previous = s.current))
     }
@@ -200,7 +222,21 @@ object TimerEngine {
             val previous = s.current
             s = s.copy(index = nextIndex)
             lastCountdown = -1
+            lastRepKey = -1
             _cues.tryEmit(phaseCue(s.intervals, nextIndex, previous))
+        }
+        val snapshot = s.copy(remainingMs = remaining)
+        val repPos = snapshot.repPosition
+        if (repPos != null) {
+            // Tempo set: cue each part change; no 3-2-1 (it would clash with the rep cues).
+            val key = repPos.rep * 8 + repPos.partIndex
+            if (key != lastRepKey) {
+                val firstOfSet = repPos.rep == 1 && repPos.partIndex == 0
+                if (lastRepKey != -1 || !firstOfSet) _cues.tryEmit(Cue.RepPartStart(repPos.part, repPos.rep))
+                lastRepKey = key
+            }
+            _state.value = snapshot
+            return
         }
         val secs = ((remaining + 999) / 1000).toInt()
         val length = s.current?.seconds ?: 0

@@ -49,7 +49,7 @@ class ScreenshotTest {
         running = true, totalSets = 2, totalCycles = 4, settings = withExercises,
     )
 
-    @Test fun editor() = shoot("1_editor") { EditorScreen(withExercises, {}, {}, {}, {}) }
+    @Test fun editor() = shoot("1_editor") { EditorScreen(withExercises, {}, {}, {}, {}, {}) }
     @Test fun settings() = shoot("6_settings") { SettingsScreen(withExercises, {}, {}, {}, {}, {}, {}) }
     @Test fun exercises() = shoot("7_exercises") { ExercisesScreen(withExercises.copy(cycles = 6), {}, {}) }
     @Test fun exerciseWork() = shoot("8_exercise_work") { Run(exState(5, 6)) }
@@ -59,6 +59,19 @@ class ScreenshotTest {
         val list = SequenceBuilder.build(withGap) // Prep, Pause, Push-ups, ...
         Run(RunState(active = true, intervals = list, index = 1, remainingMs = 600, running = true,
             totalSets = 2, totalCycles = 4, settings = withGap))
+    }
+    private val tempoSettings = withExercises.copy(
+        gap = 0, workMode = app.tempotimer.model.WorkMode.REPS, reps = 10,
+        tempo = app.tempotimer.model.Tempo(3, 1, 1, 0),
+        customTempos = listOf(app.tempotimer.model.NamedTempo("Squat day", app.tempotimer.model.Tempo(4, 1, 1, 0))),
+    )
+    @Test fun editorReps() = shoot("11_editor_reps") { EditorScreen(tempoSettings, {}, {}, {}, {}, {}) }
+    @Test fun tempoScreen() = shoot("12_tempo") { TempoScreen(tempoSettings, {}, {}) }
+    @Test fun runMidRep() = shoot("13_run_rep") {
+        val list = SequenceBuilder.build(tempoSettings) // Prep(7), Push-ups 10x3-1-1-0 = 50 s, ...
+        // 2nd rep, 1.5 s into the 3 s lowering: elapsed 6.5 s of 50 s
+        Run(RunState(active = true, intervals = list, index = 1, remainingMs = 43_500, running = true,
+            totalSets = 2, totalCycles = 4, settings = tempoSettings))
     }
     @Test fun prepare() = shoot("2_prepare") { Run(runState(0, 6)) }
     @Test fun work() = shoot("3_work") { Run(runState(1, 6)) }

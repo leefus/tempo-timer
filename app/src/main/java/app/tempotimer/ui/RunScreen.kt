@@ -47,6 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tempotimer.engine.RunState
+import app.tempotimer.model.Phase
+import app.tempotimer.model.RepPart
+import androidx.compose.ui.graphics.lerp
 import app.tempotimer.model.formatDuration
 
 @Composable
@@ -63,7 +66,17 @@ fun RunScreen(
     // Back leaves the workout, unless the screen is locked (pocket protection).
     BackHandler { if (!state.locked) onExit() }
 
-    val background by animateColorAsState(state.phase.color(), label = "phase")
+    // In a tempo set, each part of the rep gets its own shade of the Work colour.
+    val repPos = state.repPosition
+    val target = state.phase.color().let { base ->
+        when (repPos?.part) {
+            RepPart.UP -> lerp(base, Color.White, 0.12f)
+            RepPart.DOWN -> base.darker(0.22f)
+            RepPart.BOTTOM_HOLD, RepPart.TOP_HOLD -> base.darker(0.08f)
+            null -> base
+        }
+    }
+    val background by animateColorAsState(target, label = "phase")
     val enabled = !state.locked
 
     Column(Modifier.fillMaxSize().background(background).systemBarsPadding()) {
@@ -107,9 +120,18 @@ fun RunScreen(
             fontWeight = FontWeight.Light,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.fillMaxWidth().height(if (state.nextExercise != null) 260.dp else 300.dp)
+            modifier = Modifier.fillMaxWidth()
+                .height(if (state.nextExercise != null || repPos != null) 260.dp else 300.dp)
                 .padding(top = 8.dp),
         )
+        repPos?.let { p ->
+            Text(
+                "Rep ${p.rep}/${state.settings.reps}  ·  ${p.part.arrow} ${p.part.label.uppercase()}",
+                color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp),
+            )
+        }
         state.nextExercise?.let { next ->
             Text(
                 "Next: $next", color = Color.White, fontSize = 28.sp, maxLines = 1,
@@ -128,7 +150,12 @@ fun RunScreen(
                 itemsIndexed(upcoming, key = { _, idx -> idx }) { i, idx ->
                     val interval = state.intervals[idx]
                     ListRow(
-                        "${state.numberOf(idx)}. ${interval.title}: ${formatDuration(interval.seconds)}",
+                        "${state.numberOf(idx)}. ${interval.title}: " +
+                            if (interval.phase == Phase.WORK && state.settings.usesTempo) {
+                                "${state.settings.reps} × ${state.settings.tempo.notation}"
+                            } else {
+                                formatDuration(interval.seconds)
+                            },
                         highlighted = i == 0,
                         color = background,
                     )

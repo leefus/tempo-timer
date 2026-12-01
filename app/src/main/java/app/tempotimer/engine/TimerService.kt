@@ -91,6 +91,7 @@ class TimerService : Service() {
                 CuePlanner.countdown(s).haptic?.let(haptics::play)
             }
             is Cue.PhaseStart -> play(CuePlanner.phaseStart(cue.interval, cue.previous, cue.next, s), s)
+            is Cue.RepPartStart -> play(CuePlanner.repPart(cue.part, s), s)
             is Cue.Finished -> {
                 play(CuePlanner.finished(cue.endedWork, s), s)
                 // Give the voice time to finish, then let go of the wake lock.
@@ -110,6 +111,9 @@ class TimerService : Service() {
             Sound.STOP -> sound.playClip(SoundPlayer.Clip.STOP, s.beepVolume)
             Sound.PHASE -> sound.beep(SoundPlayer.Beep.PHASE, s.beepVolume)
             Sound.DONE -> sound.beep(SoundPlayer.Beep.DONE, s.beepVolume)
+            Sound.REP_UP -> sound.playClip(SoundPlayer.Clip.REP_UP, s.beepVolume)
+            Sound.REP_DOWN -> sound.playClip(SoundPlayer.Clip.REP_DOWN, s.beepVolume)
+            Sound.REP_HOLD -> sound.playClip(SoundPlayer.Clip.REP_HOLD, s.beepVolume)
             null -> {}
         }
         val text = plan.speech ?: return sound.cancelPendingSpeech()
