@@ -1,0 +1,107 @@
+package app.tempotimer.model
+
+/** The kinds of interval a workout is made of. */
+enum class Phase(val label: String) {
+    PREPARE("Prepare"),
+    WORK("Work"),
+    REST("Rest"),
+    REST_BETWEEN_SETS("Rest between sets"),
+    COOL_DOWN("Cool down"),
+    FINISH("Finish"),
+}
+
+/** Everything the editor screen lets you change. Durations are in seconds. */
+data class TimerSettings(
+    val prepare: Int = 10,
+    val work: Int = 20,
+    val rest: Int = 10,
+    val cycles: Int = 8,
+    val sets: Int = 1,
+    val restBetweenSets: Int = 60,
+    val coolDown: Int = 0,
+    val voice: Boolean = true,
+    val beeps: Boolean = true,
+) {
+    operator fun get(field: Field): Int = when (field) {
+        Field.PREPARE -> prepare
+        Field.WORK -> work
+        Field.REST -> rest
+        Field.CYCLES -> cycles
+        Field.SETS -> sets
+        Field.REST_BETWEEN_SETS -> restBetweenSets
+        Field.COOL_DOWN -> coolDown
+    }
+
+    /** Returns a copy with [field] set to [value], clamped to the field's legal range. */
+    fun with(field: Field, value: Int): TimerSettings {
+        val v = value.coerceIn(field.min, field.max)
+        return when (field) {
+            Field.PREPARE -> copy(prepare = v)
+            Field.WORK -> copy(work = v)
+            Field.REST -> copy(rest = v)
+            Field.CYCLES -> copy(cycles = v)
+            Field.SETS -> copy(sets = v)
+            Field.REST_BETWEEN_SETS -> copy(restBetweenSets = v)
+            Field.COOL_DOWN -> copy(coolDown = v)
+        }
+    }
+
+    /** Clamp every field into range (protects against bad saved data). */
+    fun sanitized(): TimerSettings = Field.entries.fold(this) { s, f -> s.with(f, s[f]) }
+}
+
+/** One editable row on the editor screen. */
+enum class Field(val label: String, val isDuration: Boolean, val min: Int, val max: Int) {
+    PREPARE("Prepare", true, 0, MAX_SECONDS),
+    WORK("Work", true, 1, MAX_SECONDS),
+    REST("Rest", true, 0, MAX_SECONDS),
+    CYCLES("Cycles", false, 1, MAX_COUNT),
+    SETS("Sets", false, 1, MAX_COUNT),
+    REST_BETWEEN_SETS("Rest between sets", true, 0, MAX_SECONDS),
+    COOL_DOWN("Cool down", true, 0, MAX_SECONDS),
+}
+
+const val MAX_SECONDS = 99 * 60 + 59
+const val MAX_COUNT = 99
+
+/** A single timed block, tagged with which set/cycle it belongs to (for the "1/2•3/15" counter). */
+data class Interval(val phase: Phase, val seconds: Int, val set: Int, val cycle: Int)
+
+object SequenceBuilder {
+    /**
+     * Expands settings into the flat list of intervals the timer plays.
+     *
+     * Rule (derived from the reference screenshots: 7/6/6 x15 cycles x2 sets, 9s between sets
+     * = 06:04 and 60 intervals): within a set, Work and Rest alternate but the set ends on Work.
+     * The trailing Rest is dropped, because "Rest between sets" (or the end of the workout)
+     * takes its place. Zero-length intervals are skipped entirely.
+     */
+    fun build(settings: TimerSettings): List<Interval> = buildList {
+        val s = settings.sanitized()
+        if (s.prepare > 0) add(Interval(Phase.PREPARE, s.prepare, 1, 1))
+        for (set in 1..s.sets) {
+            for (cycle in 1..s.cycles) {
+                add(Interval(Phase.WORK, s.work, set, cycle))
+                if (cycle < s.cycles && s.rest > 0) add(Interval(Phase.REST, s.rest, set, cycle))
+            }
+            if (set < s.sets && s.restBetweenSets > 0) {
+                add(Interval(Phase.REST_BETWEEN_SETS, s.restBetweenSets, set, s.cycles))
+            }
+        }
+        if (s.coolDown > 0) add(Interval(Phase.COOL_DOWN, s.coolDown, s.sets, s.cycles))
+    }
+
+    fun totalSeconds(intervals: List<Interval>): Int = intervals.sumOf { it.seconds }
+}
+
+/** "06:04" style clock, with hours only when needed. */
+fun formatClock(totalSeconds: Int): String {
+    val h = totalSeconds / 3600
+    val m = (totalSeconds % 3600) / 60
+    val s = totalSeconds % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+}
+
+/** Durations under a minute show as plain seconds ("45"), longer ones as m:ss ("1:30"). */
+fun formatDuration(seconds: Int): String =
+    if (seconds < 60) seconds.toString() else "%d:%02d".format(seconds / 60, seconds % 60)

@@ -1,0 +1,198 @@
+package app.tempotimer.engine
+
+import android.os.SystemClock
+import app.tempotimer.model.Interval
+import app.tempotimer.model.Phase
+import app.tempotimer.model.SequenceBuilder
+import app.tempotimer.model.TimerSettings
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/** Snapshot of a running (or finished) workout. The UI and the service both render from this. */
+data class RunState(
+    val active: Boolean = false,
+    val intervals: List<Interval> = emptyList(),
+    /** Index of the current interval; == intervals.size once finished. */
+    val index: Int = 0,
+    val remainingMs: Long = 0,
+    val running: Boolean = false,
+    val locked: Boolean = false,
+    val totalSets: Int = 1,
+    val totalCycles: Int = 1,
+    val settings: TimerSettings = TimerSettings(),
+) {
+    val finished: Boolean get() = active && index >= intervals.size
+    val current: Interval? get() = intervals.getOrNull(index)
+    val phase: Phase get() = current?.phase ?: Phase.FINISH
+
+    /** Whole seconds shown on screen (rounded up, so a 6s interval starts on "6"). */
+    val displaySeconds: Int get() = ((remainingMs + 999) / 1000).toInt()
+
+    val totalMs: Long get() = intervals.sumOf { it.seconds * 1000L }
+
+    val elapsedMs: Long
+        get() = if (finished) totalMs
+        else intervals.take(index).sumOf { it.seconds * 1000L } +
+            ((current?.seconds ?: 0) * 1000L - remainingMs)
+
+    val progress: Float get() = if (totalMs == 0L) 0f else (elapsedMs.toFloat() / totalMs).coerceIn(0f, 1f)
+
+    /** "1/2•3/15": current set / sets • current cycle / cycles. */
+    val counter: String
+        get() {
+            val i = current ?: intervals.lastOrNull()
+            val set = if (finished) totalSets else i?.set ?: 1
+            val cycle = if (finished) totalCycles else i?.cycle ?: 1
+            return "$set/$totalSets•$cycle/$totalCycles"
+        }
+}
+
+/** Sound/voice events, consumed by [TimerService]. */
+sealed interface Cue {
+    data class PhaseStart(val phase: Phase) : Cue
+    data class Countdown(val secondsLeft: Int) : Cue
+    data object Finished : Cue
+}
+
+/**
+ * Single source of truth for the workout clock.
+ *
+ * All mutation happens on the main thread (MainScope), so no locking is needed.
+ * Timing is drift-free: we store the absolute end time of the current interval on the
+ * monotonic clock ([SystemClock.elapsedRealtime]) and chain the next interval's end
+ * from the previous end, never from "now". A late tick can't make the workout longer.
+ */
+object TimerEngine {
+    private val scope = MainScope()
+    private val _state = MutableStateFlow(RunState())
+    val state: StateFlow<RunState> = _state.asStateFlow()
+
+    private val _cues = MutableSharedFlow<Cue>(extraBufferCapacity = 32)
+    val cues: SharedFlow<Cue> = _cues.asSharedFlow()
+
+    private var ticker: Job? = null
+    private var endAt = 0L
+    private var lastCountdown = -1
+
+    private fun now() = SystemClock.elapsedRealtime()
+
+    fun start(settings: TimerSettings) {
+        stopTicker()
+        val list = SequenceBuilder.build(settings)
+        val s = settings.sanitized()
+        _state.value = RunState(
+            active = true,
+            intervals = list,
+            index = 0,
+            remainingMs = list.first().seconds * 1000L,
+            totalSets = s.sets,
+            totalCycles = s.cycles,
+            settings = s,
+        )
+        lastCountdown = -1
+        resume()
+        _cues.tryEmit(Cue.PhaseStart(list.first().phase))
+    }
+
+    fun resume() {
+        val s = _state.value
+        if (!s.active || s.finished || s.running) return
+        endAt = now() + s.remainingMs
+        _state.update { it.copy(running = true) }
+        ticker = scope.launch {
+            while (isActive) {
+                tick()
+                delay(TICK_MS)
+            }
+        }
+    }
+
+    fun pause() {
+        if (!_state.value.running) return
+        stopTicker()
+        _state.update { it.copy(running = false, remainingMs = (endAt - now()).coerceAtLeast(0)) }
+    }
+
+    fun togglePause() = if (_state.value.running) pause() else resume()
+
+    fun toggleLock() = _state.update { it.copy(locked = !it.locked) }
+
+    fun next() {
+        val s = _state.value
+        if (s.locked || s.finished) return
+        jumpTo(s.index + 1)
+    }
+
+    /** Like a music player: restart the interval if more than 2s in, otherwise go back one. */
+    fun previous() {
+        val s = _state.value
+        if (s.locked || !s.active) return
+        val elapsedInInterval = (s.current?.seconds ?: 0) * 1000L - s.remainingMs
+        if (s.finished) jumpTo(s.intervals.lastIndex)
+        else if (elapsedInInterval > 2000 || s.index == 0) jumpTo(s.index)
+        else jumpTo(s.index - 1)
+    }
+
+    /** Leave the run screen and drop the workout. */
+    fun exit() {
+        stopTicker()
+        _state.value = RunState()
+    }
+
+    private fun jumpTo(target: Int) {
+        val s = _state.value
+        if (target >= s.intervals.size) return finish()
+        val i = target.coerceAtLeast(0)
+        val remaining = s.intervals[i].seconds * 1000L
+        endAt = now() + remaining
+        lastCountdown = -1
+        _state.update { it.copy(index = i, remainingMs = remaining) }
+        if (s.running) _cues.tryEmit(Cue.PhaseStart(s.intervals[i].phase))
+    }
+
+    private fun finish() {
+        stopTicker()
+        _state.update { it.copy(index = it.intervals.size, remainingMs = 0, running = false) }
+        _cues.tryEmit(Cue.Finished)
+    }
+
+    private fun tick() {
+        var s = _state.value
+        var remaining = endAt - now()
+        // Advance through as many intervals as have elapsed (handles a long stall too).
+        while (remaining <= 0) {
+            val nextIndex = s.index + 1
+            if (nextIndex >= s.intervals.size) return finish()
+            endAt += s.intervals[nextIndex].seconds * 1000L
+            remaining = endAt - now()
+            s = s.copy(index = nextIndex)
+            lastCountdown = -1
+            _cues.tryEmit(Cue.PhaseStart(s.intervals[nextIndex].phase))
+        }
+        val secs = ((remaining + 999) / 1000).toInt()
+        val length = s.current?.seconds ?: 0
+        // Beep on 3, 2, 1, but not on the interval's very first second (the phase cue covers that).
+        if (secs in 1..3 && secs < length && secs != lastCountdown) {
+            lastCountdown = secs
+            _cues.tryEmit(Cue.Countdown(secs))
+        }
+        _state.value = s.copy(remainingMs = remaining)
+    }
+
+    private fun stopTicker() {
+        ticker?.cancel()
+        ticker = null
+    }
+
+    private const val TICK_MS = 50L
+}

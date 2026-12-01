@@ -1,0 +1,196 @@
+package app.tempotimer.ui
+
+import android.app.Activity
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.tempotimer.engine.RunState
+import app.tempotimer.model.formatDuration
+
+@Composable
+fun RunScreen(
+    state: RunState,
+    onTogglePause: () -> Unit,
+    onToggleLock: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onRestart: () -> Unit,
+    onExit: () -> Unit,
+) {
+    KeepScreenOn()
+    // Back leaves the workout, unless the screen is locked (pocket protection).
+    BackHandler { if (!state.locked) onExit() }
+
+    val background by animateColorAsState(state.phase.color(), label = "phase")
+    val enabled = !state.locked
+
+    Column(Modifier.fillMaxSize().background(background).systemBarsPadding()) {
+        LinearProgressIndicator(
+            progress = { state.progress },
+            color = Color.White.copy(alpha = 0.7f),
+            trackColor = Color.Transparent,
+            drawStopIndicator = {},
+            modifier = Modifier.fillMaxWidth().height(4.dp),
+        )
+
+        // Top bar: lock • phase name • play/pause
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state.finished) Box(Modifier.size(56.dp)) else RoundIcon(
+                if (state.locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                if (state.locked) "Unlock" else "Lock", enabled = true, onClick = onToggleLock,
+            )
+            Text(
+                state.phase.label,
+                color = Color.White,
+                fontSize = if (state.phase.label.length > 10) 30.sp else 64.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            if (state.finished) Box(Modifier.size(56.dp)) else RoundIcon(
+                if (state.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                if (state.running) "Pause" else "Resume", enabled, onTogglePause,
+            )
+        }
+
+        // Big countdown
+        val big = formatDuration(state.displaySeconds)
+        Text(
+            big,
+            color = Color.White,
+            fontSize = when (big.length) { 1 -> 240.sp; 2 -> 200.sp; else -> 120.sp },
+            fontWeight = FontWeight.Light,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.fillMaxWidth().height(300.dp).padding(top = 8.dp),
+        )
+
+        // Upcoming intervals, current one highlighted at the top
+        LazyColumn(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            if (state.finished) {
+                item { ListRow("Finish", highlighted = true, color = background) }
+            } else {
+                val upcoming = state.intervals.drop(state.index)
+                itemsIndexed(upcoming, key = { i, _ -> state.index + i }) { i, interval ->
+                    ListRow(
+                        "${state.index + i + 1}. ${interval.phase.label}: ${formatDuration(interval.seconds)}",
+                        highlighted = i == 0,
+                        color = background,
+                    )
+                }
+            }
+        }
+
+        if (state.finished) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                FinishButton("Restart", onRestart, Modifier.weight(1f))
+                FinishButton("Done", onExit, Modifier.weight(1f))
+            }
+        }
+
+        // Bottom bar: previous • set/cycle counter • next
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundIcon(Icons.Filled.SkipPrevious, "Previous interval", enabled, onPrevious)
+            Text(
+                state.counter, color = Color.White, fontSize = 52.sp, maxLines = 1,
+                textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+            )
+            if (state.finished) Box(Modifier.size(56.dp))
+            else RoundIcon(Icons.Filled.SkipNext, "Next interval", enabled, onNext)
+        }
+    }
+}
+
+@Composable
+private fun ListRow(text: String, highlighted: Boolean, color: Color) {
+    Column {
+        Text(
+            text,
+            color = Color.White,
+            fontSize = 30.sp,
+            fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Normal,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (highlighted) color.darker() else Color.Transparent)
+                .padding(vertical = 10.dp),
+        )
+        HorizontalDivider(color = Color.White.copy(alpha = 0.4f))
+    }
+}
+
+@Composable
+private fun RoundIcon(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(56.dp)) {
+        Icon(
+            icon, description, modifier = Modifier.size(44.dp),
+            tint = if (enabled) Color.White else Color.White.copy(alpha = 0.35f),
+        )
+    }
+}
+
+@Composable
+private fun FinishButton(text: String, onClick: () -> Unit, modifier: Modifier) {
+    OutlinedButton(
+        onClick = onClick, modifier = modifier.height(56.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+    ) { Text(text, fontSize = 20.sp) }
+}
+
+/** Keeps the display on while the run screen is visible. */
+@Composable
+private fun KeepScreenOn() {
+    val activity = LocalContext.current as? Activity
+    DisposableEffect(activity) {
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+}
