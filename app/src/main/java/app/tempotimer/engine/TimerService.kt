@@ -18,7 +18,6 @@ import app.tempotimer.R
 import app.tempotimer.model.CuePlan
 import app.tempotimer.model.CuePlanner
 import app.tempotimer.model.Sound
-import app.tempotimer.model.StartSound
 import app.tempotimer.model.TimerSettings
 import app.tempotimer.model.formatDuration
 import kotlinx.coroutines.MainScope
@@ -104,8 +103,7 @@ class TimerService : Service() {
         }
     }
 
-    private fun startClip(s: TimerSettings) =
-        if (s.startSound == StartSound.VOICE) SoundPlayer.Clip.START_VOICE else SoundPlayer.Clip.START
+    private fun startClip(s: TimerSettings) = SoundPlayer.startClipFor(s.startSound)
 
     private fun play(plan: CuePlan, s: TimerSettings) {
         sound.duckOthers = s.duckMusic

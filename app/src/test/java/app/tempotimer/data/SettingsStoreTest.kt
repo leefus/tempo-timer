@@ -26,7 +26,7 @@ class SettingsStoreTest {
         val s = SettingsStore(context).load()
         assertEquals(100, s.beepVolume)
         assertEquals(30, s.work)
-        assertEquals(2, prefs.getInt("schemaVersion", 0)) // saved, so it only happens once
+        assertEquals(3, prefs.getInt("schemaVersion", 0)) // latest version saved, so upgrades only happen once
     }
 
     @Test fun `a deliberately chosen volume is kept`() {
@@ -84,5 +84,24 @@ class SettingsStoreTest {
         assertEquals(app.tempotimer.model.WorkMode.TIME, s.workMode)
         assertEquals("1-1-1-1", s.tempo.notation)
         assertEquals(30, s.workSeconds)
+    }
+
+    @Test fun `upgrade to v3 selects the recorded Go, once`() {
+        // A 1.9 install (schema 2) that had Beep selected
+        prefs.edit().putInt("schemaVersion", 2).putString("startSound", "BEEP").putInt("work", 30).commit()
+        val store = SettingsStore(context)
+        assertEquals(app.tempotimer.model.StartSound.GO, store.load().startSound)
+        assertEquals(30, SettingsStore(context).load().work)          // nothing else touched
+        // Choosing Beep again afterwards sticks (the upgrade doesn't run twice)
+        store.save(store.load().copy(startSound = app.tempotimer.model.StartSound.BEEP))
+        assertEquals(app.tempotimer.model.StartSound.BEEP, SettingsStore(context).load().startSound)
+    }
+
+    @Test fun `fresh install starts with Go, and each choice maps to its own clip`() {
+        assertEquals(app.tempotimer.model.StartSound.GO, SettingsStore(context).load().startSound)
+        val clips = app.tempotimer.model.StartSound.entries.map { app.tempotimer.engine.SoundPlayer.startClipFor(it) }
+        assertEquals(clips.size, clips.toSet().size)
+        assertEquals(app.tempotimer.engine.SoundPlayer.Clip.START_GO,
+            app.tempotimer.engine.SoundPlayer.startClipFor(app.tempotimer.model.StartSound.GO))
     }
 }

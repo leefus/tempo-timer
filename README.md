@@ -12,9 +12,9 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 - Colour-coded run screen with upcoming-interval list and `set/sets•cycle/cycles` counter
 - Pause, skip forward/back, **lock** (disables buttons and back gesture)
 - Countdown beeps (3-2-1) and spoken phase names (system text-to-speech)
-- **Distinct work start / work end sounds**: a sharp high beep when Work begins (right on the beat
-  after the 3-2-1 ticks; a recorded "Hajime!" is available as an option), a falling two-note tone
-  when it ends. Choose and preview on the Sound screen.
+- **Distinct work start / work end sounds**: a recorded "Go!" when Work begins (default; a sharp
+  beep or a recorded "Hajime!" are the other options), trimmed so it lands right on the beat after
+  the 3-2-1 ticks, and a falling two-note tone when Work ends. Choose and preview on the Sound screen.
 - **Pause after work** (default 1 s, 0 = off): a silent breather after each Work interval, before
   the rest. Never before Work, so the 3-2-1 ticks lead straight into the start beep. The stop
   sound plays as soon as Work ends; the screen holds the upcoming interval during the pause.
@@ -53,7 +53,7 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
 ## Install
-Sideload `dist/TempoTimer-1.9.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.10.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built
@@ -69,11 +69,16 @@ and replaced by *Rest between sets* (or nothing after the last set). Zero-length
 Example: 7 / 6 / 6, 15 cycles, 2 sets, 9 s between → **60 intervals, 06:04** (06:33 with a 1 s pause after work).
 See `SequenceBuilder` in `model/Workout.kt` and the brute-force check in `SequenceBuilderTest`.
 
-## Custom voice start sound
-The "Hajime (voice)" option on the Sound screen plays `res/raw/work_start_voice.wav`. To replace it,
-record something short (play it back to check it isn't silent), then:
+## Custom voice start sounds
+The "Go" and "Hajime" options on the Sound screen play `res/raw/work_start_go.wav` and
+`res/raw/work_start_voice.wav`. To replace one, record something short (play it back to check
+it isn't silent), then:
 
-    tools/install_start_sound.sh hajime.mp3     # trims silence, normalises, rejects silent clips
+    tools/install_start_sound.sh go.mp3 app/src/main/res/raw work_start_go
+    tools/install_start_sound.sh hajime.mp3                      # -> work_start_voice
+
+The script measures the recording's background noise and trims just above it, so the word starts
+at the very beginning of the clip even in a noisy room; it also normalises and rejects silent clips.
     ./gradlew assembleRelease
 
 `tools/make_tones.py` regenerates the default start/stop tones.

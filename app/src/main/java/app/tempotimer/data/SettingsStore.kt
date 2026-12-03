@@ -2,6 +2,7 @@ package app.tempotimer.data
 
 import android.content.Context
 import app.tempotimer.model.NamedTempo
+import app.tempotimer.model.StartSound
 import app.tempotimer.model.Tempo
 import app.tempotimer.model.TimerSettings
 import app.tempotimer.model.cleanExerciseName
@@ -12,19 +13,24 @@ class SettingsStore(context: Context) {
     private val d = TimerSettings()
 
     private companion object {
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
     }
 
     fun load(): TimerSettings = migrate(read())
 
     /**
-     * One-time upgrades of saved settings. v2: the beep volume default went from 80 to 100;
-     * anyone still on the old default gets the new one, deliberate choices are kept.
+     * One-time upgrades of saved settings.
+     * v2: the beep volume default went from 80 to 100; anyone still on the old default gets
+     *     the new one, deliberate choices are kept.
+     * v3: the recorded "Go" becomes the Work-start sound (the owner asked for it), whatever
+     *     was selected before; it can be changed back on the Sound screen.
      */
     private fun migrate(s: TimerSettings): TimerSettings {
         val version = prefs.getInt("schemaVersion", 1)
         if (version >= SCHEMA_VERSION) return s
-        val upgraded = if (version < 2 && s.beepVolume == 80) s.copy(beepVolume = 100) else s
+        var upgraded = s
+        if (version < 2 && upgraded.beepVolume == 80) upgraded = upgraded.copy(beepVolume = 100)
+        if (version < 3) upgraded = upgraded.copy(startSound = StartSound.GO)
         save(upgraded)
         return upgraded
     }

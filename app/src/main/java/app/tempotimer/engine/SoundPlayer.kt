@@ -14,6 +14,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.media.AudioFocusRequest
 import android.os.SystemClock
 import app.tempotimer.R
+import app.tempotimer.model.StartSound
 import java.util.Locale
 
 /**
@@ -31,6 +32,7 @@ class SoundPlayer(context: Context) {
     enum class Clip(val res: Int) {
         START(R.raw.work_start),
         START_VOICE(R.raw.work_start_voice),
+        START_GO(R.raw.work_start_go),
         STOP(R.raw.work_stop),
         REP_UP(R.raw.rep_up),
         REP_DOWN(R.raw.rep_down),
@@ -199,8 +201,15 @@ class SoundPlayer(context: Context) {
         tts.shutdown()
     }
 
-    private companion object {
+    companion object {
         /** Upper bound for one spoken cue; normally released earlier by onDone. */
-        const val MAX_SPEECH_MS = 5000L
+        private const val MAX_SPEECH_MS = 5000L
+
+        /** Which clip plays when Work starts. */
+        fun startClipFor(choice: StartSound): Clip = when (choice) {
+            StartSound.BEEP -> Clip.START
+            StartSound.GO -> Clip.START_GO
+            StartSound.VOICE -> Clip.START_VOICE
+        }
     }
 }

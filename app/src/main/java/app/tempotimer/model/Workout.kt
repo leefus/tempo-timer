@@ -13,7 +13,12 @@ enum class Phase(val label: String) {
 }
 
 /** Work-start sound choice. */
-enum class StartSound(val label: String) { BEEP("Beep"), VOICE("Hajime (voice)") }
+enum class StartSound(val label: String) {
+    BEEP("Beep"),
+    GO("Go"),
+    /** The recorded "Hajime" (name kept as VOICE so saved settings still load). */
+    VOICE("Hajime"),
+}
 
 /** Everything the editor screen lets you change. Durations are in seconds. */
 data class TimerSettings(
@@ -32,8 +37,8 @@ data class TimerSettings(
     val beepVolume: Int = 100,
     /** 0..100, relative to the phone's media volume. */
     val voiceVolume: Int = 100,
-    /** What plays when Work starts: a sharp beep, or the recorded voice ("Hajime"). */
-    val startSound: StartSound = StartSound.BEEP,
+    /** What plays when Work starts: a sharp beep, or a recorded voice ("Go" / "Hajime"). */
+    val startSound: StartSound = StartSound.GO,
     /** Briefly lower other apps' audio (music) while a cue plays. */
     val duckMusic: Boolean = true,
     /** Vibrate on work start/end, countdown and finish. */

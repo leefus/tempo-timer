@@ -29,7 +29,6 @@ import app.tempotimer.ui.WorkoutActions
 import app.tempotimer.ui.WorkoutsScreen
 import app.tempotimer.data.WorkoutStore
 import app.tempotimer.model.SavedWorkout
-import app.tempotimer.model.StartSound
 import app.tempotimer.model.WorkoutList
 import app.tempotimer.model.differsFrom
 import app.tempotimer.model.structure
@@ -149,8 +148,7 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         onChange = update,
                         onPreviewStart = {
-                            val clip = if (settings.startSound == StartSound.VOICE) SoundPlayer.Clip.START_VOICE else SoundPlayer.Clip.START
-                            previewSound?.playClip(clip, it)
+                            previewSound?.playClip(SoundPlayer.startClipFor(settings.startSound), it)
                         },
                         onPreviewStop = { previewSound?.playClip(SoundPlayer.Clip.STOP, it) },
                         onPreviewVoice = { previewSound?.speak("Push-ups", it) },
