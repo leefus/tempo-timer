@@ -18,9 +18,10 @@ import org.json.JSONObject
  */
 object Backup {
     const val FORMAT = "tempo-timer-log"
-    const val VERSION = 1
+    /** v2 adds programs and links from workouts to program days. v1 files still import. */
+    const val VERSION = 2
 
-    data class ImportResult(val workouts: Int, val skipped: Int, val customExercises: Int)
+    data class ImportResult(val workouts: Int, val skipped: Int, val customExercises: Int, val programs: Int = 0)
 
     suspend fun export(repo: LogRepository, now: Long = System.currentTimeMillis()): String {
         val exDao = repo.db.exercises()
@@ -46,9 +47,20 @@ object Backup {
                 }
             }
         })
+        // Programs, and where each finished workout sits in one (by program name + week + position).
+        val programsApi = Programs(repo)
+        val pDao = repo.db.programs()
+        val programIds = repo.db.query("SELECT id FROM program", null).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+        root.put("programs", JSONArray().apply { programIds.forEach { put(JSONObject(programsApi.export(it))) } })
+        val dayRef = mutableMapOf<Long, JSONObject>()
+        programIds.forEach { pid ->
+            val pName = pDao.program(pid)?.name ?: return@forEach
+            pDao.days(pid).forEach { d -> dayRef[d.day.id] = JSONObject().put("program", pName).put("week", d.day.week).put("position", d.day.position) }
+        }
         root.put("workouts", JSONArray().apply {
             repo.db.workouts().allFinished().forEach { w ->
                 put(JSONObject().put("name", w.workout.name).put("startedAt", w.workout.startedAt)
+                    .putOpt("programDay", w.workout.programDayId?.let { dayRef[it] })
                     .putOpt("endedAt", w.workout.endedAt).put("note", w.workout.note)
                     .put("exercises", JSONArray().apply {
                         w.ordered.forEach { we ->
@@ -99,6 +111,18 @@ object Backup {
                 exDao.update(e.copy(measure = measureOf(o.optString("measure"), e.measure), restSec = o.optIntOrNull("restSec"),
                     note = o.optString("note"), archived = o.optBoolean("archived")))
             }
+            // Programs: add ones not here yet (by name).
+            val pDao = repo.db.programs()
+            val existingPrograms = repo.db.query("SELECT name FROM program", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
+            var newPrograms = 0
+            root.optJSONArray("programs")?.objects()?.forEach { pj ->
+                if (pj.getString("name") !in existingPrograms) { Programs(repo).save(ProgramFile.parse(pj.toString())); newPrograms++ }
+            }
+            // Program day lookup: (name, week, position) -> day id
+            val dayIds = mutableMapOf<Triple<String, Int, Int>, Long>()
+            repo.db.query("SELECT d.id, p.name, d.week, d.position FROM program_day d JOIN program p ON p.id = d.programId", null).use { c ->
+                while (c.moveToNext()) dayIds[Triple(c.getString(1), c.getInt(2), c.getInt(3))] = c.getLong(0)
+            }
             // Workouts: skip ones already present.
             val existing = wo.allFinished().map { it.workout.startedAt to it.workout.name }.toSet()
             var added = 0; var skipped = 0
@@ -108,6 +132,9 @@ object Backup {
                 val wid = wo.insertWorkout(WorkoutEntity(
                     name = key.second, startedAt = key.first, endedAt = w.optLongOrNull("endedAt"),
                     status = WorkoutStatus.FINISHED, note = w.optString("note"),
+                    programDayId = w.optJSONObject("programDay")?.let { r ->
+                        dayIds[Triple(r.getString("program"), r.getInt("week"), r.getInt("position"))]
+                    },
                 ))
                 w.optJSONArray("exercises")?.objects()?.forEachIndexed { pos, we ->
                     val ref = we.getJSONObject("exercise")
@@ -131,7 +158,7 @@ object Backup {
                 }
                 added++
             }
-            ImportResult(added, skipped, newCustom)
+            ImportResult(added, skipped, newCustom, newPrograms)
         }
     }
 

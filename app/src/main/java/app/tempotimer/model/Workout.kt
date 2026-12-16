@@ -119,7 +119,7 @@ const val MAX_SECONDS = 99 * 60 + 59
 const val MAX_COUNT = 99
 const val MAX_EXERCISES = 99
 const val MAX_CUSTOM_TEMPOS = 30
-const val MAX_EXERCISE_NAME = 40
+const val MAX_EXERCISE_NAME = 60 // fits every library name (longest is 58)
 
 /** Single line, trimmed, length-limited (also keeps the saved format simple). */
 fun cleanExerciseName(raw: String): String =

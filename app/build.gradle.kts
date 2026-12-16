@@ -56,7 +56,9 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     // Room writes its schema here so database migrations can be tested against real history.
-    sourceSets { getByName("test").assets.srcDir("$projectDir/schemas") }
+    // Robolectric tests read assets from the variant under test, so the schemas go in debug only
+    // (never in the release APK).
+    sourceSets { getByName("debug").assets.srcDir("$projectDir/schemas") }
     testOptions {
         unitTests {
             isIncludeAndroidResources = true

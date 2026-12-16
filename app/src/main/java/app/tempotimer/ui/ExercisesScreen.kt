@@ -30,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,6 +60,7 @@ fun ExercisesScreen(
     settings: TimerSettings,
     onChange: (TimerSettings) -> Unit,
     onBack: () -> Unit,
+    onAddFromLibrary: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onBack)
     val current by rememberUpdatedState(settings)
@@ -111,6 +114,14 @@ fun ExercisesScreen(
         }
 
         Column(Modifier.navigationBarsPadding().padding(16.dp)) {
+            if (onAddFromLibrary != null) {
+                Button(onClick = onAddFromLibrary, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Search, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add from exercise library")
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             if (list.isNotEmpty() && list.size != settings.cycles) {
                 OutlinedButton(
                     onClick = { onChange(current.copy(cycles = current.exercises.size)) },

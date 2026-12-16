@@ -35,6 +35,9 @@ import app.tempotimer.log.ui.ExerciseDetailScreen
 import app.tempotimer.log.ui.HistoryScreen
 import app.tempotimer.log.ui.LibraryScreen
 import app.tempotimer.log.ui.WorkoutsTabComingSoon
+import androidx.compose.runtime.rememberCoroutineScope
+import app.tempotimer.model.MAX_EXERCISES
+import app.tempotimer.model.cleanExerciseName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,7 +53,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 
-private enum class Screen { EDITOR, SETTINGS, EXERCISES, TEMPO, WORKOUTS }
+private enum class Screen { EDITOR, SETTINGS, EXERCISES, EXERCISE_PICKER, TEMPO, WORKOUTS }
 
 class MainActivity : ComponentActivity() {
     /** Used for volume previews on the settings screen (the service has its own during workouts). */
@@ -106,6 +109,7 @@ class MainActivity : ComponentActivity() {
                 var settings by remember { mutableStateOf(store.load()) }
                 var screen by rememberSaveable { mutableStateOf(Screen.EDITOR) }
                 var tab by rememberSaveable { mutableStateOf(AppTab.TIMER) }
+                val scope = rememberCoroutineScope()
                 var exerciseDetail by rememberSaveable { mutableStateOf<Long?>(null) }
                 val update: (TimerSettings) -> Unit = { settings = it; store.save(it) }
                 val run by TimerEngine.state.collectAsStateWithLifecycle()
@@ -231,6 +235,19 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         onChange = update,
                         onBack = { screen = Screen.EDITOR },
+                        onAddFromLibrary = { screen = Screen.EXERCISE_PICKER },
+                    )
+                    Screen.EXERCISE_PICKER -> LibraryScreen(
+                        logRepo, onOpen = {}, title = "Add to timer",
+                        onBack = { screen = Screen.EXERCISES },
+                        onPick = { ids ->
+                            scope.launch {
+                                val names = ids.mapNotNull { logRepo.db.exercises().get(it)?.name }
+                                update(settings.copy(exercises = (settings.exercises + names).map(::cleanExerciseName)
+                                    .filter { it.isNotEmpty() }.take(MAX_EXERCISES)))
+                                screen = Screen.EXERCISES
+                            }
+                        },
                     )
                     Screen.WORKOUTS -> WorkoutsScreen(
                         workouts = workouts,

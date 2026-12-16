@@ -48,7 +48,7 @@ class BackupTest {
 
         val b = freshRepo()
         val r = Backup.import(b, file)
-        assertEquals(Backup.ImportResult(workouts = 1, skipped = 0, customExercises = 1), r)
+        assertEquals(Backup.ImportResult(workouts = 1, skipped = 0, customExercises = 1, programs = 0), r)
         val restored = b.db.workouts().allFinished().single().ordered
         assertEquals(listOf(bench.name, "Pendlay Row"), restored.map { it.exercise.name })
         assertEquals(restored[0].entry.groupId, restored[1].entry.groupId)
@@ -72,6 +72,27 @@ class BackupTest {
         val b = freshRepo()
         Backup.import(b, file)
         assertEquals(Measure.PER_SIDE, b.db.exercises().bySource(e.sourceId!!)!!.measure)
+    }
+
+    @Test fun `programs and progress through them survive a restore`() = runBlocking {
+        val a = freshRepo()
+        val p = app.tempotimer.log.data.Programs(a)
+        val spec = app.tempotimer.log.data.ProgramFile.parse("""{"format":"tempo-timer-program","name":"My Plan","weeks":2,
+            "days":[{"weeks":"1-2","label":"Mon","name":"Push","exercises":[{"name":"Pendlay Row","sets":"3 x 8"}]}]}""")
+        val pid = p.save(spec)
+        val day1 = a.db.programs().days(pid).first().day.id
+        val w = p.startDay(day1)!!
+        a.db.workouts().entries(w).forEach { e -> a.db.workouts().sets(e.id).forEach { a.toggleComplete(it) } }
+        a.finish(w)
+        val file = Backup.export(a)
+
+        val b = freshRepo()
+        val r = Backup.import(b, file)
+        assertEquals(1, r.programs); assertEquals(1, r.workouts)
+        val bPid = b.db.query("SELECT id FROM program", null).use { c -> c.moveToFirst(); c.getLong(0) }
+        val bDays = b.db.programs().days(bPid)
+        assertEquals("day 1 still done, day 2 next", bDays[1].day.id, app.tempotimer.log.data.Programs(b).nextDayId(bPid))
+        assertEquals(0, Backup.import(b, file).programs)        // no duplicate program
     }
 
     @Test(expected = IllegalArgumentException::class)

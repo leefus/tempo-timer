@@ -1,6 +1,7 @@
 package app.tempotimer.log.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -54,6 +55,8 @@ data class WorkoutEntity(
     val endedAt: Long? = null,
     val status: WorkoutStatus = WorkoutStatus.IN_PROGRESS,
     val note: String = "",
+    /** Set when the workout was started from a program day (v2). */
+    val programDayId: Long? = null,
 )
 
 /** An exercise inside a workout. Entries sharing a [groupId] form a superset/circuit. */
@@ -73,6 +76,10 @@ data class WorkoutExerciseEntity(
     val groupId: Int? = null,
     val note: String = "",
     val restSec: Int? = null,
+    /** From the program (v2): section label, tempo like "3010", planned-exercise note. */
+    val section: String? = null,
+    val tempo: String? = null,
+    val planNote: String? = null,
 )
 
 @Entity(
@@ -92,6 +99,110 @@ data class SetEntity(
     val rpe: Double? = null,
     val completed: Boolean = false,
     val completedAt: Long? = null,
+    /** Targets from the program (v2), shown as hints. */
+    val targetRepMin: Int? = null,
+    val targetRepMax: Int? = null,
+    val targetRpe: Double? = null,
+)
+
+// --- Programs (v2) ----------------------------------------------------------------------------
+
+enum class DayKind { STRENGTH, CARDIO, ACTIVITY, REST }
+
+@Entity(tableName = "program")
+data class ProgramEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val description: String = "",
+    val weeks: Int,
+    val source: String = "",
+    val createdAt: Long,
+    val activeSince: Long? = null,
+)
+
+/** One session of a program. Several sessions can share a week and day label (two-a-days). */
+@Entity(
+    tableName = "program_day",
+    foreignKeys = [ForeignKey(ProgramEntity::class, ["id"], ["programId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("programId")],
+)
+data class ProgramDayEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val programId: Long,
+    val week: Int,
+    /** Order within the week (1, 2, 3 …). */
+    val position: Int,
+    /** e.g. "Monday", "Day 1". */
+    val label: String = "",
+    val name: String,
+    val kind: DayKind = DayKind.STRENGTH,
+    val note: String = "",
+    val durationMin: Int? = null,
+    val hrMin: Int? = null,
+    val hrMax: Int? = null,
+)
+
+@Entity(
+    tableName = "planned_exercise",
+    foreignKeys = [
+        ForeignKey(ProgramDayEntity::class, ["id"], ["dayId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(ExerciseEntity::class, ["id"], ["exerciseId"], onDelete = ForeignKey.RESTRICT),
+    ],
+    indices = [Index("dayId"), Index("exerciseId")],
+)
+data class PlannedExerciseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val dayId: Long,
+    val exerciseId: Long,
+    val position: Int,
+    val groupId: Int? = null,
+    val section: String? = null,
+    val tempo: String? = null,
+    val restSec: Int? = null,
+    val note: String = "",
+)
+
+@Entity(
+    tableName = "planned_set",
+    foreignKeys = [ForeignKey(PlannedExerciseEntity::class, ["id"], ["plannedExerciseId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("plannedExerciseId")],
+)
+data class PlannedSetEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val plannedExerciseId: Long,
+    val position: Int,
+    val type: SetType = SetType.NORMAL,
+    val repMin: Int? = null,
+    val repMax: Int? = null,
+    val weightKg: Double? = null,
+    val timeSec: Int? = null,
+    val distanceM: Double? = null,
+    val rpe: Double? = null,
+)
+
+data class PlannedExerciseWithSets(
+    @Embedded val planned: PlannedExerciseEntity,
+    @Relation(parentColumn = "exerciseId", entityColumn = "id") val exercise: ExerciseEntity,
+    @Relation(parentColumn = "id", entityColumn = "plannedExerciseId") val sets: List<PlannedSetEntity>,
+)
+
+data class ProgramDayFull(
+    @Embedded val day: ProgramDayEntity,
+    @Relation(entity = PlannedExerciseEntity::class, parentColumn = "id", entityColumn = "dayId")
+    val exercises: List<PlannedExerciseWithSets>,
+) {
+    val ordered get() = exercises.sortedBy { it.planned.position }.map { it.copy(sets = it.sets.sortedBy { s -> s.position }) }
+}
+
+/** A day plus whether it's been done (a finished workout points at it). */
+data class DayProgressRow(
+    val id: Long, val week: Int, val position: Int, val label: String, val name: String, val kind: DayKind,
+    val doneCount: Int,
+)
+
+data class ProgramSummaryRow(
+    val id: Long, val name: String, val weeks: Int, val activeSince: Long?,
+    val days: Int, val doneDays: Int,
 )
 
 // ---------------------------------------------------------------------------------------------
@@ -226,14 +337,65 @@ interface WorkoutDao {
     @Query("DELETE FROM workout") suspend fun deleteAllWorkouts()
 }
 
+@Dao
+interface ProgramDao {
+    @Insert suspend fun insertProgram(p: ProgramEntity): Long
+    @Update suspend fun updateProgram(p: ProgramEntity)
+    @Query("DELETE FROM program WHERE id = :id") suspend fun deleteProgram(id: Long)
+    @Insert suspend fun insertDay(d: ProgramDayEntity): Long
+    @Update suspend fun updateDay(d: ProgramDayEntity)
+    @Query("DELETE FROM program_day WHERE id = :id") suspend fun deleteDay(id: Long)
+    @Insert suspend fun insertPlanned(e: PlannedExerciseEntity): Long
+    @Insert suspend fun insertPlannedSets(s: List<PlannedSetEntity>)
+    @Query("DELETE FROM planned_exercise WHERE dayId = :dayId") suspend fun clearDay(dayId: Long)
+
+    @Query("SELECT * FROM program WHERE id = :id") suspend fun program(id: Long): ProgramEntity?
+    @Query("SELECT * FROM program WHERE id = :id") fun observeProgram(id: Long): Flow<ProgramEntity?>
+
+    @Query(
+        """SELECT p.id, p.name, p.weeks, p.activeSince,
+               (SELECT COUNT(*) FROM program_day d WHERE d.programId = p.id AND d.kind != 'REST') AS days,
+               (SELECT COUNT(*) FROM program_day d WHERE d.programId = p.id AND d.kind != 'REST' AND EXISTS
+                   (SELECT 1 FROM workout w WHERE w.programDayId = d.id AND w.status = 'FINISHED')) AS doneDays
+           FROM program p ORDER BY (p.activeSince IS NULL), p.activeSince DESC, p.createdAt DESC""",
+    )
+    fun programs(): Flow<List<ProgramSummaryRow>>
+
+    @Query(
+        """SELECT d.id, d.week, d.position, d.label, d.name, d.kind,
+               (SELECT COUNT(*) FROM workout w WHERE w.programDayId = d.id AND w.status = 'FINISHED') AS doneCount
+           FROM program_day d WHERE d.programId = :programId ORDER BY d.week, d.position""",
+    )
+    fun dayProgress(programId: Long): Flow<List<DayProgressRow>>
+
+    @Transaction @Query("SELECT * FROM program_day WHERE id = :dayId")
+    suspend fun day(dayId: Long): ProgramDayFull?
+
+    @Transaction @Query("SELECT * FROM program_day WHERE id = :dayId")
+    fun observeDay(dayId: Long): Flow<ProgramDayFull?>
+
+    @Transaction @Query("SELECT * FROM program_day WHERE programId = :programId ORDER BY week, position")
+    suspend fun days(programId: Long): List<ProgramDayFull>
+
+    @Query("UPDATE program SET activeSince = NULL WHERE id != :keepId")
+    suspend fun clearOtherActive(keepId: Long)
+}
+
 @Database(
-    entities = [ExerciseEntity::class, WorkoutEntity::class, WorkoutExerciseEntity::class, SetEntity::class],
-    version = 1,
+    entities = [
+        ExerciseEntity::class, WorkoutEntity::class, WorkoutExerciseEntity::class, SetEntity::class,
+        ProgramEntity::class, ProgramDayEntity::class, PlannedExerciseEntity::class, PlannedSetEntity::class,
+    ],
+    version = 2,
     exportSchema = true,
+    // v1 -> v2 only adds tables and nullable columns, so Room can migrate automatically.
+    // MigrationTest checks it against the real v1 schema with data in it.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class LogDatabase : RoomDatabase() {
     abstract fun exercises(): ExerciseDao
     abstract fun workouts(): WorkoutDao
+    abstract fun programs(): ProgramDao
 
     companion object {
         @Volatile private var instance: LogDatabase? = null
