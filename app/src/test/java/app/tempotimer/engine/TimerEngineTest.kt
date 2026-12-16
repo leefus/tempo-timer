@@ -42,6 +42,10 @@ class TimerEngineTest {
     @After fun stop() {
         TimerEngine.exit()
         collector?.cancel()
+        // Let the cancellation actually complete on the main looper, so this test's listener is
+        // removed from the cue flow. A stale listener would fill the flow's buffer and make the
+        // engine drop cues for every later test.
+        idle(0)
     }
 
     private fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
@@ -98,6 +102,68 @@ class TimerEngineTest {
         // And the cue right before work is a tick, not a pause.
         val before = cues.last { it.first < workStarts[1] }.second
         assertTrue("last cue before work is the '1' tick, got $before", before == Cue.Countdown(1))
+    }
+
+    @Test fun `finish button ends early, shows where you stopped, plays the finish cue`() {
+        // Prepare 0-2 s, work 2-7, rest 7-11, work 11-16 ... Finish 12 s in: inside cycle 2's work.
+        val s = TimerSettings(prepare = 2, work = 5, rest = 4, cycles = 3, sets = 1, gap = 0)
+        run(s, 12_000)
+        TimerEngine.finishNow()
+        val st = TimerEngine.state.value
+        assertTrue(st.finished)
+        assertTrue(st.finishedEarly)
+        assertEquals(Phase.WORK, st.stoppedAt?.phase)
+        assertEquals("1/1•2/3", st.counter)                 // where you stopped, not 3/3
+        assertEquals(12_000.0, st.elapsedAtFinishMs.toDouble(), 100.0)
+        idle(0) // deliver the cue to the listener (it runs on the main looper)
+        val fin = cues.last().second as Cue.Finished
+        assertTrue("stopped during work -> stop sound", fin.endedWork)
+        // Nothing else fires afterwards
+        val n = cues.size
+        idle(10_000)
+        assertEquals(n, cues.size)
+    }
+
+    @Test fun `finish button is ignored while locked, and a normal finish isn't 'early'`() {
+        val s = TimerSettings(prepare = 0, work = 3, rest = 0, cycles = 1, sets = 1, gap = 0)
+        t0 = android.os.SystemClock.elapsedRealtime()
+        TimerEngine.start(s)
+        idle(1_000)
+        TimerEngine.toggleLock()
+        TimerEngine.finishNow()
+        assertTrue("locked: still running", !TimerEngine.state.value.finished)
+        TimerEngine.toggleLock()
+        repeat(60) { idle(50) }                               // let it end by itself
+        val st = TimerEngine.state.value
+        assertTrue(st.finished)
+        assertTrue(!st.finishedEarly)
+        assertEquals("1/1•1/1", st.counter)
+    }
+
+    @Test fun `previous after an accidental finish goes back to where you stopped`() {
+        // Work 0-5, rest 5-9, work 9-14. Finish at 6 s (in the rest), then press previous.
+        val s = TimerSettings(prepare = 0, work = 5, rest = 4, cycles = 2, sets = 1, gap = 0)
+        run(s, 6_000)
+        TimerEngine.finishNow()
+        TimerEngine.previous()
+        val st = TimerEngine.state.value
+        assertTrue("back in the workout", !st.finished)
+        assertEquals(Phase.REST, st.current?.phase)
+        assertTrue("early-finish label cleared", !st.finishedEarly && st.stoppedAt == null)
+        // Resume and let it end normally: a normal finish, not 'early'
+        TimerEngine.resume()
+        repeat(200) { idle(50) }
+        assertTrue(TimerEngine.state.value.finished)
+        assertTrue(!TimerEngine.state.value.finishedEarly)
+    }
+
+    @Test fun `restart after finishing early starts a clean workout`() {
+        val s = TimerSettings(prepare = 0, work = 5, rest = 0, cycles = 2, sets = 1, gap = 0)
+        run(s, 2_000)
+        TimerEngine.finishNow()
+        TimerEngine.start(s)
+        val st = TimerEngine.state.value
+        assertTrue(!st.finished && !st.finishedEarly && st.stoppedAt == null && st.running)
     }
 
     @Test fun `time mode unchanged - countdown present, no rep cues`() {

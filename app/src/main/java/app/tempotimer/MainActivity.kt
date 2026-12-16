@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
                         onPrevious = TimerEngine::previous,
                         onRestart = { startWorkout() },
                         onExit = TimerEngine::exit,
+                        onFinishNow = TimerEngine::finishNow,
                     )
                 } else when (screen) {
                     Screen.EDITOR -> EditorScreen(

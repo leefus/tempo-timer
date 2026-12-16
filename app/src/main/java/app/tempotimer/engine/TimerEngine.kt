@@ -33,6 +33,14 @@ data class RunState(
     val totalSets: Int = 1,
     val totalCycles: Int = 1,
     val settings: TimerSettings = TimerSettings(),
+    /** The workout was ended with the Finish button before its last interval was done. */
+    val finishedEarly: Boolean = false,
+    /** The interval that was playing when it was finished early (for the set/cycle counter). */
+    val stoppedAt: Interval? = null,
+    /** Time actually trained when finished early. */
+    val elapsedAtFinishMs: Long = 0,
+    /** Index that was playing when finished early, so ⏮ can take you back there. */
+    val stoppedIndex: Int = -1,
 ) {
     val finished: Boolean get() = active && index >= intervals.size
     val current: Interval? get() = intervals.getOrNull(index)
@@ -84,8 +92,17 @@ data class RunState(
     val counter: String
         get() {
             val i = current ?: intervals.lastOrNull()
-            val set = if (finished) totalSets else i?.set ?: 1
-            val cycle = if (finished) totalCycles else i?.cycle ?: 1
+            val stop = stoppedAt
+            val set = when {
+                finished && finishedEarly && stop != null -> stop.set
+                finished -> totalSets
+                else -> i?.set ?: 1
+            }
+            val cycle = when {
+                finished && finishedEarly && stop != null -> stop.cycle
+                finished -> totalCycles
+                else -> i?.cycle ?: 1
+            }
             return "$set/$totalSets•$cycle/$totalCycles"
         }
 }
@@ -180,12 +197,27 @@ object TimerEngine {
         val s = _state.value
         if (s.locked || !s.active) return
         val elapsedInInterval = (s.current?.seconds ?: 0) * 1000L - s.remainingMs
-        if (s.finished) jumpTo(s.intervals.lastIndex)
+        if (s.finished && s.finishedEarly && s.stoppedIndex >= 0) jumpTo(s.previousReal(s.stoppedIndex))
+        else if (s.finished) jumpTo(s.intervals.lastIndex)
         else if (!s.inPause && (elapsedInInterval > 2000 || s.index == 0)) jumpTo(s.index)
         else jumpTo(s.previousReal(s.index - 1))
     }
 
     /** Leave the run screen and drop the workout. */
+    /**
+     * The Finish button: ends the workout now and shows the Finish screen (unlike [exit], which
+     * drops it). Ignored while locked, or when there's nothing running.
+     */
+    fun finishNow() {
+        val s = _state.value
+        if (!s.active || s.finished || s.locked) return
+        val elapsed = s.elapsedMs.coerceAtLeast(0)
+        _state.update {
+            it.copy(finishedEarly = true, stoppedAt = s.shown ?: s.current, elapsedAtFinishMs = elapsed, stoppedIndex = s.index)
+        }
+        finish(ended = s.current)
+    }
+
     fun exit() {
         stopTicker()
         _state.value = RunState()
@@ -199,7 +231,10 @@ object TimerEngine {
         endAt = now() + remaining
         lastCountdown = -1
         lastRepKey = -1
-        _state.update { it.copy(index = i, remainingMs = remaining) }
+        // Jumping back into the workout undoes an early finish.
+        _state.update {
+            it.copy(index = i, remainingMs = remaining, finishedEarly = false, stoppedAt = null, stoppedIndex = -1)
+        }
         if (s.running) _cues.tryEmit(phaseCue(s.intervals, i, previous = s.current))
     }
 

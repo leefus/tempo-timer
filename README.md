@@ -11,6 +11,9 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 - Tap **–/+** or hold to repeat (accelerates); tap a number to type it
 - Colour-coded run screen with upcoming-interval list and `set/sets•cycle/cycles` counter
 - Pause, skip forward/back, **lock** (disables buttons and back gesture)
+- **■ Finish** ends the workout early (asks first; disabled while locked). The Finish screen shows
+  how long you trained ("03:12 of 06:04") and where you stopped; ⏮ takes you back there if it
+  was an accident. The back gesture still just leaves the workout.
 - Countdown beeps (3-2-1) and spoken phase names (system text-to-speech)
 - **Distinct work start / work end sounds**: a recorded "Go!" when Work begins (default; a sharp
   beep or a recorded "Hajime!" are the other options), trimmed so it lands right on the beat after
@@ -53,7 +56,7 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
 ## Install
-Sideload `dist/TempoTimer-1.10.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.11.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built

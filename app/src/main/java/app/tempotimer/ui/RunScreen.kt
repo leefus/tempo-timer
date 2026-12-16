@@ -34,6 +34,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,13 @@ import app.tempotimer.model.Phase
 import app.tempotimer.model.RepPart
 import androidx.compose.ui.graphics.lerp
 import app.tempotimer.model.formatDuration
+import app.tempotimer.model.formatClock
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 @Composable
 fun RunScreen(
@@ -61,6 +69,7 @@ fun RunScreen(
     onPrevious: () -> Unit,
     onRestart: () -> Unit,
     onExit: () -> Unit,
+    onFinishNow: () -> Unit = {},
 ) {
     KeepScreenOn()
     // Back leaves the workout, unless the screen is locked (pocket protection).
@@ -78,6 +87,20 @@ fun RunScreen(
     }
     val background by animateColorAsState(target, label = "phase")
     val enabled = !state.locked
+    var confirmFinish by remember { mutableStateOf(false) }
+    // Locking while the question is open closes it (so the pocket can't confirm it).
+    LaunchedEffect(state.locked, state.finished) { if (state.locked || state.finished) confirmFinish = false }
+    if (confirmFinish && !state.locked && !state.finished) {
+        AlertDialog(
+            onDismissRequest = { confirmFinish = false },
+            title = { Text("Finish workout now?") },
+            text = { Text("You'll go to the Finish screen. The timer keeps running until you choose.") },
+            confirmButton = {
+                TextButton(onClick = { confirmFinish = false; onFinishNow() }) { Text("Finish") }
+            },
+            dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text("Keep going") } },
+        )
+    }
 
     Column(Modifier.fillMaxSize().background(background).systemBarsPadding()) {
         LinearProgressIndicator(
@@ -98,7 +121,13 @@ fun RunScreen(
             Text(
                 title,
                 color = Color.White,
-                fontSize = when { title.length > 16 -> 26.sp; title.length > 10 -> 30.sp; else -> 64.sp },
+                // Three buttons share the bar now, so long titles step down sooner.
+                fontSize = when {
+                    title.length > 16 -> 26.sp
+                    title.length > 10 -> 30.sp
+                    title.length > 5 -> 44.sp
+                    else -> 60.sp
+                },
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -109,6 +138,7 @@ fun RunScreen(
                 if (state.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 if (state.running) "Pause" else "Resume", enabled, onTogglePause,
             )
+            if (!state.finished) RoundIcon(Icons.Filled.Stop, "Finish workout", enabled) { confirmFinish = true }
         }
 
         // Big countdown
@@ -143,7 +173,20 @@ fun RunScreen(
         // Upcoming intervals, current one highlighted at the top
         LazyColumn(Modifier.weight(1f).padding(horizontal = 8.dp)) {
             if (state.finished) {
-                item { ListRow("Finish", highlighted = true, color = background) }
+                if (state.finishedEarly) {
+                    item { ListRow("Finished early", highlighted = true, color = background) }
+                    item {
+                        ListRow(
+                            "${formatClock((state.elapsedAtFinishMs / 1000).toInt())} of ${formatClock((state.totalMs / 1000).toInt())}",
+                            highlighted = false, color = background,
+                        )
+                    }
+                    state.stoppedAt?.let { stop ->
+                        item { ListRow("Stopped at: ${stop.title}", highlighted = false, color = background) }
+                    }
+                } else {
+                    item { ListRow("Finish", highlighted = true, color = background) }
+                }
             } else {
                 // Pauses are hidden; during one, the upcoming interval is highlighted.
                 val upcoming = state.upcomingIndices

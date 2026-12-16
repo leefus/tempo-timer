@@ -91,6 +91,11 @@ class ScreenshotTest {
     @Test fun editorUnsaved() = shoot("15_editor_unsaved") {
         EditorScreen(settings, {}, {}, {}, {}, {}, workoutName = "Kumite rounds 2:00 / 1:00 × 3", unsaved = true)
     }
+    @Test fun finishedEarly() = shoot("16_finished_early") {
+        Run(RunState(active = true, intervals = intervals, index = intervals.size, remainingMs = 0,
+            running = false, totalSets = 2, totalCycles = 15, settings = settings,
+            finishedEarly = true, stoppedAt = intervals[12], elapsedAtFinishMs = 192_000))
+    }
     @Test fun prepare() = shoot("2_prepare") { Run(runState(0, 6)) }
     @Test fun work() = shoot("3_work") { Run(runState(1, 6)) }
     @Test fun restBetweenSets() = shoot("4_rest_between_sets") { Run(runState(30, 9)) }
