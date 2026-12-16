@@ -55,6 +55,16 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 |---|---|---|---|
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
+## Multi-segment timer
+Under **More blocks** in the editor, add blocks that play after the main settings and before Cool down,
+each with its own name, work, rest, cycles, sets and a rest before it, e.g. 10:00 Prepare (warm-up) →
+8 × 0:20 / 0:10 → rest 2:00 → "Kumite rounds" 5 × 3:00 / 1:00 → 5:00 Cool down. The run screen shows
+"Block 2/3: Kumite rounds" and the counter follows the current block. Reps + tempo applies to the main block only.
+
+| Blocks | Running block 2 |
+|---|---|
+| ![](docs/screenshots/19_editor_blocks_list.png) | ![](docs/screenshots/18_run_block.png) |
+
 ## Workout logger and programs
 Design: [docs/design/workout-logger.md](docs/design/workout-logger.md). Bottom tabs: **Timer | Workouts |
 Exercises | History**.
@@ -78,7 +88,7 @@ Exercise data: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), 
 Its images are not included (their copyright status is unclear).
 
 ## Install
-Sideload `dist/TempoTimer-1.13.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.14.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built

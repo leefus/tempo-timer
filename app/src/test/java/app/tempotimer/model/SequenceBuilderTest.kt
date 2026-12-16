@@ -21,8 +21,8 @@ class SequenceBuilderTest {
     @Test
     fun `interval 31 is rest between sets, labelled set 1 cycle 15`() {
         val list = SequenceBuilder.build(screenshot)
-        assertEquals(Interval(Phase.REST_BETWEEN_SETS, 9, 1, 15), list[30])
-        assertEquals(Interval(Phase.WORK, 6, 2, 1), list[31])
+        assertEquals(Interval(Phase.REST_BETWEEN_SETS, 9, 1, 15, totalSets = 2, totalCycles = 15), list[30])
+        assertEquals(Interval(Phase.WORK, 6, 2, 1, totalSets = 2, totalCycles = 15), list[31])
         assertEquals(Phase.WORK, list.last().phase) // last set ends on work
     }
 

@@ -27,6 +27,7 @@ fun TimerSettings.withStructureOf(w: TimerSettings): TimerSettings = copy(
     reps = w.reps,
     tempo = w.tempo,
     startWith = w.startWith,
+    blocks = w.blocks,
 )
 
 /** Only the structure (app-wide fields reset to defaults), so two workouts can be compared. */
@@ -42,7 +43,8 @@ fun TimerSettings.summary(): String {
     val count = SequenceBuilder.intervalCount(list)
     val sets = "$sets ${if (sets == 1) "set" else "sets"}"
     val mode = if (usesTempo) " • $reps × ${tempo.notation}" else ""
-    return "$total • $count ${if (count == 1) "interval" else "intervals"} • $sets$mode"
+    val more = if (blocks.isNotEmpty()) " • ${blocks.size + 1} blocks" else ""
+    return "$total • $count ${if (count == 1) "interval" else "intervals"} • $sets$mode$more"
 }
 
 /** List operations used by the Workouts screen (pure, so they're easy to test). */

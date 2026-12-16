@@ -76,6 +76,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tempotimer.model.Field
+import app.tempotimer.model.Block
+import app.tempotimer.model.BlockField
+import app.tempotimer.model.MAX_BLOCKS
+import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import app.tempotimer.model.SequenceBuilder
 import app.tempotimer.model.TimerSettings
 import app.tempotimer.model.formatClock
@@ -116,12 +122,15 @@ fun EditorScreen(
     // Read through rememberUpdatedState so press-and-hold repeats always see the latest value.
     val current by rememberUpdatedState(settings)
     var editing by remember { mutableStateOf<Field?>(null) }
+    /** Block being edited: index into settings.blocks, or -1 for a new one. Null = none. */
+    var editingBlock by remember { mutableStateOf<Int?>(null) }
     var saveMenu by remember { mutableStateOf(false) }
     var namingNew by remember { mutableStateOf(false) }
 
     val intervals = remember(settings) { SequenceBuilder.build(settings) }
     val summary = "${formatClock(SequenceBuilder.totalSeconds(intervals))} • " +
-        "${SequenceBuilder.intervalCount(intervals)} intervals • ${settings.sets} ${if (settings.sets == 1) "set" else "sets"}"
+        "${SequenceBuilder.intervalCount(intervals)} intervals • " +
+        if (settings.blocks.isEmpty()) "${settings.sets} ${if (settings.sets == 1) "set" else "sets"}" else "${settings.blocks.size + 1} blocks"
 
     Column(Modifier.fillMaxSize().background(Color.White)) {
         // Header
@@ -153,6 +162,18 @@ fun EditorScreen(
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             for (field in Field.entries) {
+                if (field == Field.COOL_DOWN) {
+                    BlocksSection(
+                        blocks = settings.blocks,
+                        onEdit = { editingBlock = it },
+                        onAdd = { editingBlock = -1 },
+                        onMove = { i, by ->
+                            val j = i + by
+                            val l = current.blocks.toMutableList()
+                            if (j in l.indices) { val t = l[i]; l[i] = l[j]; l[j] = t; onChange(current.copy(blocks = l)) }
+                        },
+                    )
+                }
                 // Time mode shows Work seconds; Reps mode shows Reps + Tempo instead.
                 if (field == Field.WORK) WorkModeRow(settings.workMode) { onChange(current.copy(workMode = it)) }
                 if (field == Field.WORK && settings.usesTempo) continue
@@ -214,6 +235,23 @@ fun EditorScreen(
                 }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { namingNew = false }) { Text("Cancel") } },
+        )
+    }
+
+    editingBlock?.let { index ->
+        val existing = current.blocks.getOrNull(index)
+        BlockDialog(
+            initial = existing ?: Block(name = "Block ${current.blocks.size + 2}"),
+            isNew = existing == null,
+            onDismiss = { editingBlock = null },
+            onSave = { b ->
+                val l = current.blocks.toMutableList()
+                if (existing == null) l.add(b) else l[index] = b
+                onChange(current.copy(blocks = l)); editingBlock = null
+            },
+            onDelete = {
+                onChange(current.copy(blocks = current.blocks.filterIndexed { i, _ -> i != index })); editingBlock = null
+            },
         )
     }
 
@@ -360,12 +398,12 @@ private fun ExercisesRow(exercises: List<String>, onClick: () -> Unit) {
 
 /** Type a value directly instead of tapping +/- many times. */
 @Composable
-private fun ValueDialog(field: Field, initial: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+private fun ValueDialog(field: Field, initial: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit, title: String = field.label) {
     var minutes by remember { mutableStateOf((initial / 60).toString()) }
     var seconds by remember { mutableStateOf((if (field.isDuration) initial % 60 else initial).toString()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(field.label) },
+        title = { Text(title) },
         text = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val numeric = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -393,4 +431,100 @@ private fun ValueDialog(field: Field, initial: Int, onDismiss: () -> Unit, onCon
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/**
+ * Extra blocks of a multi-segment timer: they play after the main block (the settings above),
+ * before Cool down, each with its own work/rest/cycles/sets.
+ */
+@Composable
+private fun BlocksSection(
+    blocks: List<Block>,
+    onEdit: (Int) -> Unit,
+    onAdd: () -> Unit,
+    onMove: (Int, Int) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.ViewAgenda, null, tint = Indigo, modifier = Modifier.size(48.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("More blocks", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    if (blocks.isEmpty()) "Play other intervals after these, e.g. 5 × 3:00 / 1:00"
+                    else "Played in order after the main block, before Cool down",
+                    fontSize = 14.sp, color = Color.Gray,
+                )
+            }
+        }
+        blocks.forEachIndexed { i, b ->
+            Row(
+                Modifier.fillMaxWidth().padding(start = 60.dp, top = 6.dp)
+                    .background(Indigo.copy(alpha = 0.06f), RoundedCornerShape(8.dp))
+                    .clickable { onEdit(i) }.padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    Text("${i + 2}. ${b.name.ifBlank { "Block ${i + 2}" }}", fontSize = 17.sp, fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        b.summary + if (b.restBefore > 0) " · rest ${formatDuration(b.restBefore)} before" else "",
+                        fontSize = 14.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(onClick = { onMove(i, -1) }, enabled = i > 0) { Icon(Icons.Filled.KeyboardArrowUp, "Move ${b.name} up") }
+                IconButton(onClick = { onMove(i, +1) }, enabled = i < blocks.lastIndex) { Icon(Icons.Filled.KeyboardArrowDown, "Move ${b.name} down") }
+            }
+        }
+        if (blocks.size < MAX_BLOCKS) {
+            TextButton(onClick = onAdd, modifier = Modifier.padding(start = 52.dp)) {
+                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text("Add block", fontSize = 16.sp)
+            }
+        }
+        HorizontalDivider(color = Indigo, thickness = 1.dp, modifier = Modifier.padding(start = 60.dp))
+    }
+}
+
+@Composable
+private fun BlockDialog(initial: Block, isNew: Boolean, onDismiss: () -> Unit, onSave: (Block) -> Unit, onDelete: () -> Unit) {
+    var block by remember { mutableStateOf(initial) }
+    var typing by remember { mutableStateOf<BlockField?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (isNew) "Add block" else "Edit block") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    block.name, { block = block.copy(name = it.take(MAX_EXERCISE_NAME)) }, singleLine = true,
+                    label = { Text("Name (shown and spoken during Work)") }, modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                for (f in BlockField.entries) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(f.label, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { block = block.with(f, block[f] - 1) }) { Icon(Icons.Filled.Remove, "Decrease ${f.label}") }
+                        Text(
+                            if (f.field.isDuration) formatDuration(block[f]) else block[f].toString(),
+                            fontSize = 18.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.width(56.dp).clickable { typing = f }.padding(vertical = 6.dp),
+                        )
+                        IconButton(onClick = { block = block.with(f, block[f] + 1) }) { Icon(Icons.Filled.Add, "Increase ${f.label}") }
+                    }
+                }
+                Text(block.summary, color = Color.Gray, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                if (!isNew) {
+                    TextButton(onClick = onDelete) { Text("Delete block", color = Color(0xFFC62828)) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(block.sanitized()) }) { Text(if (isNew) "Add" else "Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+    typing?.let { f ->
+        ValueDialog(
+            field = f.field, initial = block[f], title = f.label,
+            onDismiss = { typing = null },
+            onConfirm = { block = block.with(f, it); typing = null },
+        )
+    }
 }

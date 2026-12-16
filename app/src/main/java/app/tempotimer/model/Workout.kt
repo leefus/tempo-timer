@@ -54,6 +54,8 @@ data class TimerSettings(
     val startWith: StartWith = StartWith.LOWERING,
     /** Tempos the user saved, shown under the presets. */
     val customTempos: List<NamedTempo> = emptyList(),
+    /** Extra blocks played after the main one, before Cool down (multi-segment timer). */
+    val blocks: List<Block> = emptyList(),
 ) {
     /** Length of one Work interval in seconds, whichever mode is active. */
     val workSeconds: Int
@@ -99,6 +101,7 @@ data class TimerSettings(
             .map { NamedTempo(cleanExerciseName(it.name), it.tempo.sanitized()) }
             .filter { it.name.isNotEmpty() }
             .take(MAX_CUSTOM_TEMPOS),
+        blocks = blocks.take(MAX_BLOCKS).map { it.sanitized() },
     )
 }
 
@@ -135,6 +138,11 @@ data class Interval(
     val set: Int,
     val cycle: Int,
     val name: String? = null,
+    /** 1 = the main block; 2.. = extra blocks. Only block 1 can use reps + tempo. */
+    val block: Int = 1,
+    /** Totals for the "set/sets•cycle/cycles" counter of the block this interval belongs to. */
+    val totalSets: Int = 1,
+    val totalCycles: Int = 1,
 ) {
     /** What to show and say: the exercise name, or the phase label ("Work", "Rest", ...). */
     val title: String get() = name ?: phase.label
@@ -161,7 +169,9 @@ object SequenceBuilder {
         if (gap == 0) return base
         return buildList {
             base.forEachIndexed { i, interval ->
-                if (i > 0 && interval.phase != Phase.WORK) add(Interval(Phase.PAUSE, gap, interval.set, interval.cycle))
+                if (i > 0 && interval.phase != Phase.WORK && base[i - 1].phase == Phase.WORK) {
+                    add(interval.copy(phase = Phase.PAUSE, seconds = gap, name = null))
+                }
                 add(interval)
             }
         }
@@ -173,17 +183,33 @@ object SequenceBuilder {
     /** The workout's intervals without pauses. */
     fun baseIntervals(settings: TimerSettings): List<Interval> = buildList {
         val s = settings.sanitized()
-        if (s.prepare > 0) add(Interval(Phase.PREPARE, s.prepare, 1, 1))
-        for (set in 1..s.sets) {
-            for (cycle in 1..s.cycles) {
-                add(Interval(Phase.WORK, s.workSeconds, set, cycle, exerciseFor(s, cycle)))
-                if (cycle < s.cycles && s.rest > 0) add(Interval(Phase.REST, s.rest, set, cycle))
+        if (s.prepare > 0) add(Interval(Phase.PREPARE, s.prepare, 1, 1, totalSets = s.sets, totalCycles = s.cycles))
+        addBlock(1, s.sets, s.cycles, s.workSeconds, s.rest, s.restBetweenSets) { cycle -> exerciseFor(s, cycle) }
+        s.blocks.forEachIndexed { k, b ->
+            val n = k + 2
+            // Rest before the block; its counter already shows the block that's coming.
+            if (b.restBefore > 0) add(Interval(Phase.REST_BETWEEN_SETS, b.restBefore, 1, 1, name = "Rest", block = n, totalSets = b.sets, totalCycles = b.cycles))
+            addBlock(n, b.sets, b.cycles, b.work, b.rest, b.restBetweenSets) { b.name.ifBlank { null } }
+        }
+        val last = lastOrNull()
+        if (s.coolDown > 0) {
+            add(Interval(Phase.COOL_DOWN, s.coolDown, last?.totalSets ?: s.sets, last?.totalCycles ?: s.cycles,
+                block = last?.block ?: 1, totalSets = last?.totalSets ?: s.sets, totalCycles = last?.totalCycles ?: s.cycles))
+        }
+    }
+
+    private fun MutableList<Interval>.addBlock(
+        block: Int, sets: Int, cycles: Int, work: Int, rest: Int, restBetweenSets: Int, name: (Int) -> String?,
+    ) {
+        for (set in 1..sets) {
+            for (cycle in 1..cycles) {
+                add(Interval(Phase.WORK, work, set, cycle, name(cycle), block, sets, cycles))
+                if (cycle < cycles && rest > 0) add(Interval(Phase.REST, rest, set, cycle, null, block, sets, cycles))
             }
-            if (set < s.sets && s.restBetweenSets > 0) {
-                add(Interval(Phase.REST_BETWEEN_SETS, s.restBetweenSets, set, s.cycles))
+            if (set < sets && restBetweenSets > 0) {
+                add(Interval(Phase.REST_BETWEEN_SETS, restBetweenSets, set, cycles, null, block, sets, cycles))
             }
         }
-        if (s.coolDown > 0) add(Interval(Phase.COOL_DOWN, s.coolDown, s.sets, s.cycles))
     }
 
     fun totalSeconds(intervals: List<Interval>): Int = intervals.sumOf { it.seconds }

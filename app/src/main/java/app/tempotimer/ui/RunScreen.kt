@@ -216,6 +216,12 @@ fun RunScreen(
             }
         }
 
+        state.blockLabel?.let {
+            Text(
+                it, color = Color.White.copy(alpha = 0.85f), fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
+        }
         // Bottom bar: previous • set/cycle counter • next
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundIcon(Icons.Filled.SkipPrevious, "Previous interval", enabled, onPrevious)

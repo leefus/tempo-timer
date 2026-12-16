@@ -8,6 +8,8 @@ import app.tempotimer.model.SequenceBuilder
 import app.tempotimer.model.TimerSettings
 import app.tempotimer.model.structure
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -100,4 +102,27 @@ class ScreenshotTest {
     @Test fun work() = shoot("3_work") { Run(runState(1, 6)) }
     @Test fun restBetweenSets() = shoot("4_rest_between_sets") { Run(runState(30, 9)) }
     @Test fun finished() = shoot("5_finish") { Run(runState(intervals.size, 0)) }
+
+    private val mixed = TimerSettings(
+        prepare = 600, work = 20, rest = 10, cycles = 8, sets = 1, coolDown = 300, gap = 0,
+        blocks = listOf(
+            app.tempotimer.model.Block("Kumite rounds", work = 180, rest = 60, cycles = 5, restBefore = 120),
+            app.tempotimer.model.Block("Finisher", work = 30, rest = 15, cycles = 4, sets = 2, restBetweenSets = 60, restBefore = 60),
+        ),
+    )
+    @Test fun editorBlocks() = shoot("17_editor_blocks") {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier) {
+            EditorScreen(mixed, {}, {}, {}, {}, {}, workoutName = "Conditioning")
+        }
+    }
+    @Test fun editorBlocksScrolled() {
+        compose.setContent { TempoTheme { EditorScreen(mixed, {}, {}, {}, {}, {}, workoutName = "Conditioning") } }
+        compose.onNodeWithText("Add block").performScrollTo()
+        compose.onRoot().captureRoboImage("build/screenshots/19_editor_blocks_list.png")
+    }
+    @Test fun runBlock() = shoot("18_run_block") {
+        val list = SequenceBuilder.build(mixed)
+        val i = list.indexOfFirst { it.block == 2 && it.phase == app.tempotimer.model.Phase.WORK && it.cycle == 2 }
+        Run(RunState(active = true, intervals = list, index = i, remainingMs = 95_000, running = true, settings = mixed))
+    }
 }

@@ -62,4 +62,16 @@ class WorkoutStoreTest {
         assertEquals(2, decoded.size)
         assertTrue(WorkoutStore.decode("not json").isEmpty())
     }
+
+    @Test fun `blocks survive save and load, in both stores`() {
+        val blocks = listOf(app.tempotimer.model.Block("Rounds", 180, 60, 5, 2, 90, 120), app.tempotimer.model.Block("Finisher", 30, 0, 1, 1, 60, 0))
+        val w = app.tempotimer.model.SavedWorkout("id1", "Mixed", mySettings.copy(blocks = blocks).structure())
+        val back = WorkoutStore.decode(WorkoutStore.encode(listOf(w)))
+        assertEquals(blocks, back.single().settings.blocks)
+        // Old saved data without "blocks" still loads.
+        assertEquals(emptyList<app.tempotimer.model.Block>(), WorkoutStore.decode(WorkoutStore.encode(listOf(w.copy(settings = w.settings.copy(blocks = emptyList()))))).single().settings.blocks)
+        val store = SettingsStore(context)
+        store.save(mySettings.copy(blocks = blocks))
+        assertEquals(blocks, SettingsStore(context).load().blocks)
+    }
 }

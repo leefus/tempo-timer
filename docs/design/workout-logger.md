@@ -238,16 +238,16 @@ Rough size: comparable to everything built so far, multiplied by about 3. Phase 
   photos onto your phone for personal use only (still unclear copyright; never bundled), or (c) simple
   muscle-group icons I draw.
 - **D2 Units:** **Decided:** lb, plate step 2.5 lb (suggested weights round to 2.5 lb).
-- **D3 Program shape:** updated after checking real programs: week templates (A/B…) assigned to weeks,
+- **D3 Program shape:** **Decided:** no special deload handling; deload weeks are just lighter planned weeks. Was:  updated after checking real programs: week templates (A/B…) assigned to weeks,
   deload weeks, per-week weights, and day types (strength / cardio / activity / timer). OK?
 - **D4 Set types:** supersets/circuits, drop sets and AMRAP in v1? Circuit-style programs can't be followed
   without groups, so I now lean towards **yes** (it adds about 20% to Phase 1).
-- **D9 Multi-segment timer:** add a Tempo Timer mode for interval sessions with several segments
+- **D9 Multi-segment timer:** **Decided:** yes, before charts. Was:  add a Tempo Timer mode for interval sessions with several segments
   (warm-up, block A, block B, cool-down)? Separate from the logger; could come before or after it.
-- **D5 Suggestions:** OK with double progression as default and the numbers in §8? Should I try to get
+- **D5 Suggestions:** **Decided:** shown only in the logger as a one-tap hint; never changes numbers by itself. Was:  OK with double progression as default and the numbers in §8? Should I try to get
   the ACSM text verified first? That needs the network allow-list widened, or you paste the passage.
 - **D6 Phase order:** start with Phase 0–1 (log a workout), or Programs first?
 - **D7 Import your programs:** convert your own program documents into a personal import file during
   Phase 2? (Which documents: discussed in chat, not recorded here.)
-- **D8 Default suggestion mode:** double progression, RPE-based, or both
+- **D8 Default suggestion mode:** **Decided:** both (RPE when logged, double progression otherwise). Was:  double progression, RPE-based, or both
   (RPE when you log it, double progression otherwise)?

@@ -64,7 +64,7 @@ data class RunState(
     val repPosition: RepPosition?
         get() {
             val c = current ?: return null
-            if (c.phase != Phase.WORK || !settings.usesTempo) return null
+            if (c.phase != Phase.WORK || !settings.usesTempo || c.block != 1) return null
             return RepClock.at(c.seconds * 1000L - remainingMs, settings.tempo, settings.startWith, settings.reps)
         }
 
@@ -88,22 +88,37 @@ data class RunState(
 
     val progress: Float get() = if (totalMs == 0L) 0f else (elapsedMs.toFloat() / totalMs).coerceIn(0f, 1f)
 
-    /** "1/2•3/15": current set / sets • current cycle / cycles. */
+    /** The interval the counter describes: the stopped one, the last one when done, else the current one. */
+    private val counted: Interval?
+        get() = when {
+            finished && finishedEarly && stoppedAt != null -> stoppedAt
+            finished -> intervals.lastOrNull()
+            else -> current
+        }
+
+    /**
+     * "1/2•3/15": current set / sets • current cycle / cycles, of the block being played
+     * (each block of a multi-segment timer has its own sets and cycles).
+     */
     val counter: String
         get() {
-            val i = current ?: intervals.lastOrNull()
-            val stop = stoppedAt
-            val set = when {
-                finished && finishedEarly && stop != null -> stop.set
-                finished -> totalSets
-                else -> i?.set ?: 1
-            }
-            val cycle = when {
-                finished && finishedEarly && stop != null -> stop.cycle
-                finished -> totalCycles
-                else -> i?.cycle ?: 1
-            }
-            return "$set/$totalSets•$cycle/$totalCycles"
+            val i = counted ?: return "1/$totalSets•1/$totalCycles"
+            val done = finished && !finishedEarly
+            val set = if (done) i.totalSets else i.set
+            val cycle = if (done) i.totalCycles else i.cycle
+            return "$set/${i.totalSets}•$cycle/${i.totalCycles}"
+        }
+
+    /** Number of blocks (1 for an ordinary timer). */
+    val blockCount: Int get() = intervals.maxOfOrNull { it.block } ?: 1
+
+    /** "Block 2/3: Sprints" for multi-segment timers, else null. */
+    val blockLabel: String?
+        get() {
+            if (blockCount < 2) return null
+            val b = counted?.block ?: 1
+            val name = if (b == 1) null else settings.blocks.getOrNull(b - 2)?.name?.ifBlank { null }
+            return "Block $b/$blockCount" + (name?.let { ": $it" } ?: "")
         }
 }
 

@@ -59,6 +59,7 @@ class WorkoutStore(context: Context) {
                     put("exercises", JSONArray(s.exercises))
                     put("workMode", s.workMode.name); put("reps", s.reps)
                     put("tempo", s.tempo.notation); put("startWith", s.startWith.name)
+                    if (s.blocks.isNotEmpty()) put("blocks", BlocksJson.toJson(s.blocks))
                 })
             }
         }.toString()
@@ -81,6 +82,7 @@ class WorkoutStore(context: Context) {
                         reps = o.optInt("reps", d.reps),
                         tempo = Tempo.parse(o.optString("tempo")) ?: d.tempo,
                         startWith = StartWith.entries.firstOrNull { it.name == o.optString("startWith") } ?: d.startWith,
+                        blocks = BlocksJson.fromJson(o.optJSONArray("blocks")),
                     ).structure()
                     SavedWorkout(
                         id = o.getString("id"),

@@ -63,6 +63,7 @@ class SettingsStore(context: Context) {
             val (name, notation) = line.split('\t').takeIf { it.size == 2 } ?: return@mapNotNull null
             Tempo.parse(notation)?.let { NamedTempo(name, it) }
         },
+        blocks = BlocksJson.parse(prefs.getString("blocks", null)),
     ).sanitized()
 
     fun save(s: TimerSettings) {
@@ -89,6 +90,7 @@ class SettingsStore(context: Context) {
             .putString("tempo", s.tempo.notation)
             .putString("startWith", s.startWith.name)
             .putString("customTempos", s.customTempos.joinToString("\n") { "${cleanExerciseName(it.name)}\t${it.tempo.notation}" })
+            .putString("blocks", BlocksJson.toJson(s.blocks).toString())
             .putInt("schemaVersion", SCHEMA_VERSION)
             .apply()
     }
