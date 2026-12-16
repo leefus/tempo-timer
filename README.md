@@ -76,6 +76,11 @@ Exercises | History**.
 - **Programs:** weeks and days with progress, Resume the next day, a day opens pre-filled from the plan.
   Create one by pasting text (`Bench Press: 3 x 8-10 @ 135 lb tempo 3010 rest 90s`, groups, rounds, weeks),
   or import a `.json` program file; both show a review screen with library matches before saving.
+- **My session:** "Start my session" lays out a new workout as warm-up → your exercises → finisher
+  (default Warm-up 10 min and Max Trainer 35 min; edit under the button, 0 min leaves one out). The finisher
+  stays last as you add exercises. Timed sets have a ▶ button that runs the real timer (screen-off safe,
+  same sounds); when it ends, the time actually done (Prepare excluded) is written into the set and ticked.
+  A timed exercise's ⋮ menu can link a saved timer, e.g. a Max Trainer mix of steady and interval blocks.
 - **History** with workout details, and **backup export/import** (History → ⋮; import merges, never deletes).
 
 | Logger | Workouts | Program | Import review |
@@ -88,7 +93,7 @@ Exercise data: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), 
 Its images are not included (their copyright status is unclear).
 
 ## Install
-Sideload `dist/TempoTimer-1.14.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.15.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built

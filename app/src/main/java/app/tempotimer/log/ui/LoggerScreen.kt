@@ -1,5 +1,8 @@
 package app.tempotimer.log.ui
 
+import app.tempotimer.log.db.ExerciseEntity
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.FilledIconButton
 import android.app.Activity
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -97,6 +100,13 @@ fun LoggerScreen(
     onAddExercises: () -> Unit,
     onReplace: (entryId: Long, muscle: String) -> Unit,
     onFinished: (saved: Boolean) -> Unit,
+    /** Run a timed set with the timer (records the time done and ticks it). Null = no ▶ buttons. */
+    onRunTimed: ((set: SetEntity, exercise: ExerciseEntity) -> Unit)? = null,
+    /** Saved timers to choose from for a timed exercise: id to name. */
+    savedTimers: List<Pair<String, String>> = emptyList(),
+    /** Name of the saved timer linked to an exercise, or null (simple countdown). */
+    timerNameFor: (exerciseId: Long) -> String? = { null },
+    onLinkTimer: (exerciseId: Long, savedTimerId: String?) -> Unit = { _, _ -> },
 ) {
     BackHandler(onBack = onMinimise)
     KeepScreenOn()
@@ -163,6 +173,10 @@ fun LoggerScreen(
                     onUngroup = { scope.launch { repo.ungroup(workoutId, e.entry.id) } },
                     onRemove = { scope.launch { repo.removeExercise(e.entry.id, workoutId) } },
                     onReplace = { onReplace(e.entry.id, e.exercise.primaryMuscles.split(",").firstOrNull().orEmpty()) },
+                    onRunTimed = onRunTimed?.let { run -> { s: SetEntity -> run(s, e.exercise) } },
+                    timerName = timerNameFor(e.exercise.id),
+                    savedTimers = savedTimers,
+                    onLinkTimer = { id -> onLinkTimer(e.exercise.id, id) },
                 )
             }
             item {
@@ -273,8 +287,13 @@ private fun ExerciseCard(
     onUngroup: () -> Unit,
     onRemove: () -> Unit,
     onReplace: () -> Unit,
+    onRunTimed: ((SetEntity) -> Unit)? = null,
+    timerName: String? = null,
+    savedTimers: List<Pair<String, String>> = emptyList(),
+    onLinkTimer: (String?) -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
+    var timerMenu by remember { mutableStateOf(false) }
     var restMenu by remember { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf(false) }
     val m = e.exercise.measure
@@ -294,6 +313,9 @@ private fun ExerciseCard(
                         restLabel(e.entry.restSec ?: e.exercise.restSec),
                     ).joinToString(" · ")
                     if (info.isNotBlank()) Text(info, fontSize = 13.sp, color = Color.Gray)
+                    if (m == Measure.TIME && onRunTimed != null && timerName != null) {
+                        Text("▶ runs \"$timerName\"", fontSize = 13.sp, color = Indigo)
+                    }
                 }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Exercise options") }
@@ -301,12 +323,21 @@ private fun ExerciseCard(
                         DropdownMenuItem(text = { Text("Add set") }, onClick = { menu = false; onAddSet() })
                         DropdownMenuItem(text = { Text("Note") }, onClick = { menu = false; editingNote = true })
                         DropdownMenuItem(text = { Text("Rest timer…") }, onClick = { menu = false; restMenu = true })
+                        if (m == Measure.TIME && onRunTimed != null) {
+                            DropdownMenuItem(text = { Text("▶ runs: ${timerName ?: "simple countdown"}…") }, onClick = { menu = false; timerMenu = true })
+                        }
                         DropdownMenuItem(text = { Text("Replace exercise") }, onClick = { menu = false; onReplace() })
                         DropdownMenuItem(text = { Text("Move up") }, enabled = !isFirst, onClick = { menu = false; onMove(-1) })
                         DropdownMenuItem(text = { Text("Move down") }, enabled = !isLast, onClick = { menu = false; onMove(+1) })
                         DropdownMenuItem(text = { Text("Superset with next") }, enabled = !isLast, onClick = { menu = false; onGroup() })
                         if (e.entry.groupId != null) DropdownMenuItem(text = { Text("Remove from superset") }, onClick = { menu = false; onUngroup() })
                         DropdownMenuItem(text = { Text("Remove exercise", color = Color(0xFFC62828)) }, onClick = { menu = false; onRemove() })
+                    }
+                    DropdownMenu(expanded = timerMenu, onDismissRequest = { timerMenu = false }) {
+                        DropdownMenuItem(text = { Text("Simple countdown (the set's time)") }, onClick = { timerMenu = false; onLinkTimer(null) })
+                        savedTimers.forEach { (id, name) ->
+                            DropdownMenuItem(text = { Text(name) }, onClick = { timerMenu = false; onLinkTimer(id) })
+                        }
                     }
                     DropdownMenu(expanded = restMenu, onDismissRequest = { restMenu = false }) {
                         listOf(null to "Default", 0 to "Off", 30 to "0:30", 60 to "1:00", 90 to "1:30", 120 to "2:00", 150 to "2:30", 180 to "3:00", 240 to "4:00")
@@ -325,6 +356,7 @@ private fun ExerciseCard(
                 SetRow(
                     s = s, measure = m, label = label, previous = previous.getOrNull(i),
                     onTick = { onTick(s) }, onUpdate = onUpdate, onDelete = { onDeleteSet(s) },
+                    onRun = onRunTimed?.let { run -> { run(s) } },
                 )
             }
             TextButton(onClick = onAddSet) { Text("+ Add set") }
@@ -371,13 +403,15 @@ private fun SetRow(
     onTick: () -> Unit,
     onUpdate: (SetEntity) -> Unit,
     onDelete: () -> Unit,
+    /** Timed sets: run with the timer. */
+    onRun: (() -> Unit)? = null,
 ) {
     var typeMenu by remember { mutableStateOf(false) }
     // Local text so typing isn't disturbed by database round trips; keyed by set.
     var a by remember(s.id) {
         mutableStateOf(if (measure == Measure.TIME) "" else s.weightKg?.let { Units.formatLb(it) }.orEmpty())
     }
-    var b by remember(s.id) {
+    var b by remember(s.id, s.completedAt) {
         mutableStateOf(
             when (measure) {
                 Measure.TIME -> s.timeSec?.let { if (it >= 60) "%d:%02d".format(it / 60, it % 60) else "$it" }.orEmpty()
@@ -417,6 +451,10 @@ private fun SetRow(
         )
         if (measure != Measure.TIME) {
             NumberBox(a, "", Modifier.width(72.dp)) { v -> a = v; onUpdate(s.copy(weightKg = Units.parseLbToKg(v))) }
+        } else if (onRun != null) {
+            Box(Modifier.width(72.dp), contentAlignment = Alignment.Center) {
+                FilledIconButton(onClick = onRun, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.PlayArrow, "Run with timer") }
+            }
         } else Spacer(Modifier.width(72.dp))
         val hint = when {
             s.type == SetType.AMRAP -> "max"

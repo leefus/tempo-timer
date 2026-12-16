@@ -310,6 +310,8 @@ interface WorkoutDao {
     @Query("SELECT * FROM set_entry WHERE workoutExerciseId = :entryId ORDER BY position")
     suspend fun sets(entryId: Long): List<SetEntity>
 
+    @Query("SELECT * FROM set_entry WHERE id = :id") suspend fun set(id: Long): SetEntity?
+
     /**
      * "Previous": the completed sets of this exercise from the most recently finished workout
      * that contains it (excluding [excludeWorkoutId], the one being logged).

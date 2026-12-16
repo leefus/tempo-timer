@@ -88,11 +88,27 @@ class LogScreenshotTest {
         shoot("23_logger", waitFor = "Barbell Bench Press") { LoggerScreen(repo, w, {}, {}, { _, _ -> }, {}) }
     }
 
+    @Test fun sessionLogger() {
+        val w = runBlocking {
+            val w = repo.startSession("Warm-up", 600, "Max Trainer", 2100)!!
+            val bench = repo.db.exercises().all().first { it.name == "Barbell Bench Press - Medium Grip" }.id
+            repo.addExercise(w, bench, sets = 2)
+            val warm = repo.db.workouts().full(w)!!.ordered.first().sets.single()
+            repo.recordTimed(warm.id, 600)
+            w
+        }
+        shoot("27_session_logger", waitFor = "Max Trainer") {
+            LoggerScreen(repo, w, {}, {}, { _, _ -> }, {}, onRunTimed = { _, _ -> },
+                timerNameFor = { id -> if (runBlocking { repo.db.exercises().get(id) }?.name == "Max Trainer") "Max Trainer mix" else null })
+        }
+    }
+
     @Test fun workoutsHome() {
         program()
         shoot("24_workouts_home", waitFor = "Next:") {
             AppShell(AppTab.WORKOUTS, {}, showBar = true) {
-                WorkoutsHome(repo, app.tempotimer.log.data.Programs(repo), null, {}, {}, {}, {}, {}, {})
+                WorkoutsHome(repo, app.tempotimer.log.data.Programs(repo), null, {}, {}, {}, {}, {}, {},
+                    sessionSummary = "Warm-up 10 min → your exercises → Max Trainer 35 min", onEditSession = {})
             }
         }
     }

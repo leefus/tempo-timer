@@ -88,6 +88,9 @@ fun WorkoutsHome(
     onStartDay: (Long) -> Unit,
     onImportFile: () -> Unit,
     onPaste: () -> Unit,
+    /** "Warm-up 10 min → your exercises → Max Trainer 35 min", or "Off". */
+    sessionSummary: String = "",
+    onEditSession: (() -> Unit)? = null,
 ) {
     val list by remember { repo.db.programs().programs() }.collectAsState(initial = emptyList())
     var menu by remember { mutableStateOf(false) }
@@ -116,7 +119,15 @@ fun WorkoutsHome(
                         Button(onClick = onResumeWorkout, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Resume") }
                     }
                 } else {
-                    Button(onClick = onStartEmpty, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Start an empty workout", fontSize = 17.sp) }
+                    Button(onClick = onStartEmpty, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                        Text(if (sessionSummary.isNotEmpty() && sessionSummary != "Off") "Start my session" else "Start an empty workout", fontSize = 17.sp)
+                    }
+                    if (onEditSession != null) {
+                        Text(
+                            "My session: $sessionSummary  ✎", fontSize = 14.sp, color = Color.Gray,
+                            modifier = Modifier.fillMaxWidth().clickable(onClick = onEditSession).padding(vertical = 8.dp, horizontal = 4.dp),
+                        )
+                    }
                 }
             }
             item {

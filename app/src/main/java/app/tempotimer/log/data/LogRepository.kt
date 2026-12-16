@@ -9,6 +9,7 @@ import app.tempotimer.log.db.WorkoutEntity
 import app.tempotimer.log.db.WorkoutExerciseEntity
 import app.tempotimer.log.model.MeasureInference
 import app.tempotimer.log.model.SetType
+import app.tempotimer.log.model.Measure
 import app.tempotimer.log.model.WorkoutStatus
 import org.json.JSONArray
 import java.util.Calendar
@@ -110,8 +111,47 @@ class LogRepository(val db: LogDatabase, private val now: () -> Long = System::c
                     )
                 },
             )
+            // Keep the session finisher (e.g. Max Trainer) at the bottom.
+            val list = wo.entries(workoutId)
+            if (list.any { it.section == FINISHER_SECTION } && list.last().section != FINISHER_SECTION) {
+                val reordered = list.filter { it.section != FINISHER_SECTION } + list.filter { it.section == FINISHER_SECTION }
+                wo.updateEntries(reordered.mapIndexed { i, e -> e.copy(position = i) })
+            }
             entryId
         }
+
+    /** A timed custom exercise with this name (reused if it already exists, e.g. "Max Trainer"). */
+    suspend fun timedExercise(name: String): Long {
+        val n = name.trim()
+        ex.all().firstOrNull { it.name.equals(n, ignoreCase = true) && !it.archived }?.let { return it.id }
+        return ex.insert(ExerciseEntity(name = n, measure = Measure.TIME, custom = true, category = "cardio", restSec = 0))
+    }
+
+    /**
+     * Starts a new workout laid out as a session: [warmupSec] of warm-up first and [finisherSec]
+     * of the finisher last (either 0 = left out). Exercises added later go between them
+     * ([addExercise] keeps the finisher last). Returns the workout id, or null if one is in progress.
+     */
+    suspend fun startSession(warmupName: String, warmupSec: Int, finisherName: String, finisherSec: Int): Long? {
+        if (wo.active() != null) return null
+        val id = startOrResume()
+        suspend fun add(name: String, sec: Int, section: String) {
+            val entry = addExercise(id, timedExercise(name), sets = 1)
+            wo.entries(id).first { it.id == entry }.let { wo.updateEntries(listOf(it.copy(section = section))) }
+            val set = wo.sets(entry).first()
+            // Keep last time's actual duration if there is one; otherwise the session default.
+            if (set.timeSec == null) wo.updateSet(set.copy(timeSec = sec))
+        }
+        if (warmupSec > 0) add(warmupName, warmupSec, WARMUP_SECTION)
+        if (finisherSec > 0) add(finisherName, finisherSec, FINISHER_SECTION)
+        return id
+    }
+
+    /** Records a timed set's actual duration and ticks it (after running it with the timer). */
+    suspend fun recordTimed(setId: Long, seconds: Int) {
+        val set = wo.set(setId) ?: return
+        wo.updateSet(set.copy(timeSec = seconds.coerceAtLeast(1), completed = true, completedAt = now()))
+    }
 
     suspend fun removeExercise(entryId: Long, workoutId: Long) {
         wo.deleteEntry(entryId)
@@ -203,6 +243,10 @@ class LogRepository(val db: LogDatabase, private val now: () -> Long = System::c
         wo.updateEntries(wo.entries(workoutId).mapIndexed { i, e -> e.copy(position = i) })
 
     companion object {
+        /** Section labels of the session's first and last entries; the finisher is kept last. */
+        const val WARMUP_SECTION = "Warm-up"
+        const val FINISHER_SECTION = "Finisher"
+
         @Volatile private var instance: LogRepository? = null
 
         fun get(context: Context): LogRepository = instance ?: synchronized(this) {
@@ -241,4 +285,5 @@ class LogRepository(val db: LogDatabase, private val now: () -> Long = System::c
             }
         }
     }
+
 }

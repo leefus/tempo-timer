@@ -86,6 +86,18 @@ data class RunState(
         else intervals.take(index).sumOf { it.seconds * 1000L } +
             ((current?.seconds ?: 0) * 1000L - remainingMs)
 
+    /** Seconds actually trained, Prepare not counted (recorded into a timed set from the logger). */
+    val trainedSeconds: Int
+        get() {
+            val total = when {
+                finished && finishedEarly -> elapsedAtFinishMs
+                finished -> totalMs
+                else -> elapsedMs
+            }
+            val prepare = intervals.filter { it.phase == Phase.PREPARE }.sumOf { it.seconds * 1000L }
+            return ((total - prepare).coerceAtLeast(0) / 1000).toInt()
+        }
+
     val progress: Float get() = if (totalMs == 0L) 0f else (elapsedMs.toFloat() / totalMs).coerceIn(0f, 1f)
 
     /** The interval the counter describes: the stopped one, the last one when done, else the current one. */

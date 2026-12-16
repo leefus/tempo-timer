@@ -18,6 +18,7 @@ import app.tempotimer.engine.TimerService
 import androidx.compose.runtime.saveable.rememberSaveable
 import app.tempotimer.engine.SoundPlayer
 import app.tempotimer.engine.Haptics
+import app.tempotimer.model.SessionTimer
 import app.tempotimer.model.TimerSettings
 import app.tempotimer.ui.EditorScreen
 import app.tempotimer.ui.ExercisesScreen
@@ -77,6 +78,7 @@ class MainActivity : ComponentActivity() {
 
     private val logRepo by lazy { LogRepository.get(this) }
     private val programs by lazy { Programs(logRepo) }
+    private val sessionPrefs by lazy { app.tempotimer.log.data.SessionPrefs(this) }
 
     /** A program read from a file or text, waiting on the review screen. */
     private val pendingProgram = mutableStateOf<ProgramSpec?>(null)
@@ -190,9 +192,19 @@ class MainActivity : ComponentActivity() {
                 /** Waiting for "discard unsaved changes?" confirmation: the workout and whether to start it. */
                 var pendingLoad by remember { mutableStateOf<Pair<SavedWorkout, Boolean>?>(null) }
 
-                fun startWorkout() {
+                /** What the last run started with (so Restart repeats a logger-launched timer too). */
+                var lastRun by remember { mutableStateOf(settings) }
+                /** The logger set being timed, so its actual time is recorded when the run ends. */
+                var timedSetId by rememberSaveable { mutableStateOf<Long?>(null) }
+                var session by remember { mutableStateOf(sessionPrefs.session) }
+                var editingSession by remember { mutableStateOf(false) }
+                /** Bumped when a timed exercise's linked timer changes (prefs aren't observable). */
+                var timerLinks by remember { mutableStateOf(0) }
+
+                fun startWorkout(with: TimerSettings = settings) {
                     askForNotificationsOnce()
-                    TimerEngine.start(settings)
+                    lastRun = with
+                    TimerEngine.start(with)
                     TimerService.start(this)
                 }
 
@@ -239,8 +251,17 @@ class MainActivity : ComponentActivity() {
                         onToggleLock = TimerEngine::toggleLock,
                         onNext = TimerEngine::next,
                         onPrevious = TimerEngine::previous,
-                        onRestart = { startWorkout() },
-                        onExit = TimerEngine::exit,
+                        onRestart = { startWorkout(lastRun) },
+                        onExit = {
+                            timedSetId?.let { id ->
+                                if (run.finished) {
+                                    val secs = run.trainedSeconds
+                                    scope.launch { logRepo.recordTimed(id, secs) }
+                                }
+                                timedSetId = null
+                            }
+                            TimerEngine.exit()
+                        },
                         onFinishNow = TimerEngine::finishNow,
                     )
                 } else if (picker != null && activeWorkout != null) {
@@ -266,6 +287,15 @@ class MainActivity : ComponentActivity() {
                             loggerOpen = false
                             if (saved) { tab = AppTab.HISTORY; Toast.makeText(this@MainActivity, "Workout saved", Toast.LENGTH_SHORT).show() }
                         },
+                        onRunTimed = { set, exercise ->
+                            val linked = sessionPrefs.timerFor(exercise.id)?.let { t -> workouts.firstOrNull { it.id == t } }
+                            val structure = linked?.settings ?: SessionTimer.countdown(exercise.name, set.timeSec ?: 60)
+                            timedSetId = set.id
+                            startWorkout(settings.withStructureOf(structure))
+                        },
+                        savedTimers = workouts.map { it.id to it.name },
+                        timerNameFor = { id -> timerLinks.let { sessionPrefs.timerFor(id)?.let { t -> workouts.firstOrNull { it.id == t }?.name } } },
+                        onLinkTimer = { id, t -> sessionPrefs.setTimer(id, t); timerLinks++ },
                     )
                 } else AppShell(
                     tab = tab, onTab = { tab = it },
@@ -296,7 +326,16 @@ class MainActivity : ComponentActivity() {
                     else -> WorkoutsHome(
                         logRepo, programs, activeWorkout,
                         onResumeWorkout = { loggerOpen = true },
-                        onStartEmpty = { scope.launch { logRepo.startOrResume(); loggerOpen = true } },
+                        onStartEmpty = {
+                            scope.launch {
+                                val s = session
+                                if (s.enabled) logRepo.startSession(s.warmupName, s.warmupMin * 60, s.finisherName, s.finisherMin * 60)
+                                else logRepo.startOrResume()
+                                loggerOpen = true
+                            }
+                        },
+                        sessionSummary = session.summary,
+                        onEditSession = { editingSession = true },
                         onOpenProgram = { programDetail = it },
                         onStartDay = { startDay(it) },
                         onImportFile = { importProgram.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
@@ -387,6 +426,11 @@ class MainActivity : ComponentActivity() {
                 }
                 } }
 
+                if (editingSession) {
+                    app.tempotimer.log.ui.SessionDialog(session, onDismiss = { editingSession = false }) {
+                        sessionPrefs.session = it; session = sessionPrefs.session; editingSession = false
+                    }
+                }
                 pendingLoad?.let { (w, andStart) ->
                     AlertDialog(
                         onDismissRequest = { pendingLoad = null },
