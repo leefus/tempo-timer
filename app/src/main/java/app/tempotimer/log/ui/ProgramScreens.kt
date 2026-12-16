@@ -267,8 +267,8 @@ private fun DayChip(d: DayProgressRow, isNext: Boolean, onClick: () -> Unit) {
         Modifier.width(112.dp).background(bg, RoundedCornerShape(12.dp)).border(1.dp, Indigo.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
             .clickable(onClick = onClick).padding(10.dp),
     ) {
-        Text((if (done) "✓ " else "") + d.label.ifBlank { "Day ${d.position}" }, color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
-        Text(d.name, color = fg, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(d.label.ifBlank { "Day ${d.position}" }, color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text((if (done) "✓ " else "") + d.name, color = fg, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

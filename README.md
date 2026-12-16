@@ -55,19 +55,30 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 |---|---|---|---|
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
-## Workout logger (in progress)
+## Workout logger and programs
 Design: [docs/design/workout-logger.md](docs/design/workout-logger.md). Bottom tabs: **Timer | Workouts |
 Exercises | History**.
-- **Phase 0 (1.12):** exercise library of 887 exercises (search, muscle/equipment filters, instructions,
-  "logged as" type you can correct, custom exercises), on-phone database, **backup export/import**
-  (History → ⋮; import merges and never deletes).
-- **Phase 1 (next):** log workouts: sets with Previous, supersets/circuits, drop sets, AMRAP, rest timer, history.
+- **Exercise library:** 887 exercises (search, muscle/equipment filters, instructions, "logged as" type you
+  can correct, custom exercises). The timer's exercise list can also pick names from it.
+- **Logger:** sets with a Previous column (tap to copy), weight/reps, warm-up / drop / failure / AMRAP sets,
+  supersets and circuits, notes, replace/move/remove, a rest timer with the timer's sounds, and a
+  minimised bar while you use the rest of the app. Finishing drops unticked sets.
+- **Programs:** weeks and days with progress, Resume the next day, a day opens pre-filled from the plan.
+  Create one by pasting text (`Bench Press: 3 x 8-10 @ 135 lb tempo 3010 rest 90s`, groups, rounds, weeks),
+  or import a `.json` program file; both show a review screen with library matches before saving.
+- **History** with workout details, and **backup export/import** (History → ⋮; import merges, never deletes).
+
+| Logger | Workouts | Program | Import review |
+|---|---|---|---|
+| ![](docs/screenshots/23_logger.png) | ![](docs/screenshots/24_workouts_home.png) | ![](docs/screenshots/25_program_detail.png) | ![](docs/screenshots/26_review.png) |
+
+Next: progress charts and suggested weight/rep increases.
 
 Exercise data: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), public domain (Unlicense).
 Its images are not included (their copyright status is unclear).
 
 ## Install
-Sideload `dist/TempoTimer-1.12.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.13.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built
