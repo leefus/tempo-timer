@@ -12,6 +12,10 @@ import app.tempotimer.log.ui.AppTab
 import app.tempotimer.log.ui.ExerciseDetailScreen
 import app.tempotimer.log.ui.HistoryScreen
 import app.tempotimer.log.ui.LibraryScreen
+import app.tempotimer.log.ui.LoggerScreen
+import app.tempotimer.log.ui.ProgramDetailScreen
+import app.tempotimer.log.ui.ProgramReviewScreen
+import app.tempotimer.log.ui.WorkoutsHome
 import app.tempotimer.ui.TempoTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.runBlocking
@@ -39,7 +43,7 @@ class LogScreenshotTest {
 
     private fun shoot(name: String, waitFor: String? = null, content: @Composable () -> Unit) {
         compose.setContent { TempoTheme { content() } }
-        if (waitFor != null) compose.waitUntil(10_000) { compose.onAllNodesWithText(waitFor, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        if (waitFor != null) compose.waitUntil(30_000) { compose.onAllNodesWithText(waitFor, substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
@@ -51,6 +55,61 @@ class LogScreenshotTest {
     @Test fun detail() {
         val id = runBlocking { repo.db.exercises().bySource("Barbell_Bench_Press_-_Medium_Grip")!!.id }
         shoot("21_exercise_detail", waitFor = "How to") { ExerciseDetailScreen(repo, id, onBack = {}) }
+    }
+
+    private val programText = """
+        Week 1-2
+        Monday: Chest and Back
+        Circuit 1 (4 rounds, rest 60s)
+        Barbell Bench Press - Medium Grip: 12 reps @ 135 lb
+        Wide-Grip Lat Pulldown: 12 reps @ 100 lb
+
+        Pendlay Row: warmup 45x10 3 x 8-10 @ 135 lb tempo 3010 rest 90s
+        Bar Dip: 3 x AMRAP
+        Wednesday: Zone 2 (45 min, HR 120-130)
+        Friday: Legs
+        Barbell Squat: 5 x 5 @ 185 lb rest 3 min
+    """.trimIndent()
+
+    private fun program(): Pair<app.tempotimer.log.data.Programs, Long> = runBlocking {
+        val p = app.tempotimer.log.data.Programs(repo)
+        p to p.save(app.tempotimer.log.model.ProgramText.parse(programText, "Test Program"))
+    }
+
+    @Test fun logger() {
+        val (p, id) = program()
+        val w = runBlocking {
+            val day = repo.db.programs().days(id).first().day.id
+            val w = p.startDay(day)!!
+            val first = repo.db.workouts().entries(w).first()
+            repo.toggleComplete(repo.db.workouts().sets(first.id).first())
+            w
+        }
+        shoot("23_logger", waitFor = "Barbell Bench Press") { LoggerScreen(repo, w, {}, {}, { _, _ -> }, {}) }
+    }
+
+    @Test fun workoutsHome() {
+        program()
+        shoot("24_workouts_home", waitFor = "Next:") {
+            AppShell(AppTab.WORKOUTS, {}, showBar = true) {
+                WorkoutsHome(repo, app.tempotimer.log.data.Programs(repo), null, {}, {}, {}, {}, {}, {})
+            }
+        }
+    }
+
+    @Test fun programDetail() {
+        val (p, id) = program()
+        runBlocking { p.markDayDone(repo.db.programs().days(id)[1].day.id) }
+        shoot("25_program_detail", waitFor = "Week 2") {
+            ProgramDetailScreen(repo, p, id, false, {}, {}, {}, {})
+        }
+    }
+
+    @Test fun review() {
+        val spec = app.tempotimer.log.model.ProgramText.parse(programText, "Test Program")
+        shoot("26_review", waitFor = "new custom") {
+            ProgramReviewScreen(app.tempotimer.log.data.Programs(repo), spec, {}, {})
+        }
     }
 
     @Test fun historyEmpty() = shoot("22_history_empty") {

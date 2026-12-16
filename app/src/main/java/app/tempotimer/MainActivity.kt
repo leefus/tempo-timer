@@ -34,7 +34,19 @@ import app.tempotimer.log.ui.AppTab
 import app.tempotimer.log.ui.ExerciseDetailScreen
 import app.tempotimer.log.ui.HistoryScreen
 import app.tempotimer.log.ui.LibraryScreen
-import app.tempotimer.log.ui.WorkoutsTabComingSoon
+import app.tempotimer.log.ui.HistoryDetailScreen
+import app.tempotimer.log.ui.LoggerScreen
+import app.tempotimer.log.ui.MiniWorkoutBar
+import app.tempotimer.log.ui.PasteProgramScreen
+import app.tempotimer.log.ui.ProgramDetailScreen
+import app.tempotimer.log.ui.ProgramReviewScreen
+import app.tempotimer.log.ui.WorkoutsHome
+import app.tempotimer.log.data.ProgramFile
+import app.tempotimer.log.data.Programs
+import app.tempotimer.log.model.ProgramSpec
+import app.tempotimer.engine.RestTimer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import app.tempotimer.model.MAX_EXERCISES
 import app.tempotimer.model.cleanExerciseName
@@ -64,6 +76,34 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* works either way */ }
 
     private val logRepo by lazy { LogRepository.get(this) }
+    private val programs by lazy { Programs(logRepo) }
+
+    /** A program read from a file or text, waiting on the review screen. */
+    private val pendingProgram = mutableStateOf<ProgramSpec?>(null)
+    private var exportProgramId: Long? = null
+
+    private val importProgram = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@registerForActivityResult
+        lifecycleScope.launch {
+            runCatching {
+                val text = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }
+                pendingProgram.value = ProgramFile.parse(text)
+            }.onFailure { Toast.makeText(this@MainActivity, "Couldn't read program: ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    private val exportProgram = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val id = exportProgramId ?: return@registerForActivityResult
+        uri ?: return@registerForActivityResult
+        lifecycleScope.launch {
+            val msg = runCatching {
+                val text = programs.export(id)
+                withContext(Dispatchers.IO) { contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) } }
+                "Program saved"
+            }.getOrElse { "Export failed: ${it.message}" }
+            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+        }
+    }
 
     /** Backup: write the logger data to a file the user picks. */
     private val exportBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -111,6 +151,32 @@ class MainActivity : ComponentActivity() {
                 var tab by rememberSaveable { mutableStateOf(AppTab.TIMER) }
                 val scope = rememberCoroutineScope()
                 var exerciseDetail by rememberSaveable { mutableStateOf<Long?>(null) }
+                // --- Logger navigation ---
+                val activeWorkout by remember { logRepo.db.workouts().observeActive() }.collectAsState(initial = null)
+                var loggerOpen by rememberSaveable { mutableStateOf(false) }
+                /** null, "add", or "replace:<entryId>:<muscle>" */
+                var picker by rememberSaveable { mutableStateOf<String?>(null) }
+                var programDetail by rememberSaveable { mutableStateOf<Long?>(null) }
+                var pasteOpen by rememberSaveable { mutableStateOf(false) }
+                var historyDetail by rememberSaveable { mutableStateOf<Long?>(null) }
+                val reviewSpec by pendingProgram
+
+                // Rest timer sounds use the same beeps / start sound / vibration as the timer.
+                LaunchedEffect(settings) {
+                    RestTimer.onCue = { cue ->
+                        when (cue) {
+                            RestTimer.Cue.TICK -> if (settings.beeps) previewSound?.beep(SoundPlayer.Beep.TICK, settings.beepVolume)
+                            RestTimer.Cue.DONE -> {
+                                if (settings.beeps) previewSound?.playClip(SoundPlayer.startClipFor(settings.startSound), settings.beepVolume)
+                                if (settings.vibrate) previewHaptics?.play(app.tempotimer.model.Haptic.START)
+                            }
+                        }
+                    }
+                }
+                fun startDay(dayId: Long) = scope.launch {
+                    if (programs.startDay(dayId) != null) loggerOpen = true
+                    else Toast.makeText(this@MainActivity, "Finish the workout in progress first", Toast.LENGTH_LONG).show()
+                }
                 val update: (TimerSettings) -> Unit = { settings = it; store.save(it) }
                 val run by TimerEngine.state.collectAsStateWithLifecycle()
 
@@ -177,21 +243,84 @@ class MainActivity : ComponentActivity() {
                         onExit = TimerEngine::exit,
                         onFinishNow = TimerEngine::finishNow,
                     )
+                } else if (picker != null && activeWorkout != null) {
+                    val wid = activeWorkout!!.id
+                    val mode = picker!!
+                    if (mode == "add") {
+                        LibraryScreen(logRepo, onOpen = {}, title = "Add exercises", onBack = { picker = null }, onPick = { ids ->
+                            scope.launch { ids.forEach { logRepo.addExercise(wid, it) }; picker = null }
+                        })
+                    } else {
+                        val (_, entryId, muscle) = mode.split(":", limit = 3)
+                        LibraryScreen(logRepo, onOpen = {}, title = "Replace with", initialMuscle = muscle, onBack = { picker = null }, onPick = { ids ->
+                            scope.launch { ids.firstOrNull()?.let { logRepo.replaceExercise(entryId.toLong(), wid, it) }; picker = null }
+                        })
+                    }
+                } else if (loggerOpen && activeWorkout != null) {
+                    LoggerScreen(
+                        logRepo, activeWorkout!!.id,
+                        onMinimise = { loggerOpen = false },
+                        onAddExercises = { picker = "add" },
+                        onReplace = { entryId, muscle -> picker = "replace:$entryId:$muscle" },
+                        onFinished = { saved ->
+                            loggerOpen = false
+                            if (saved) { tab = AppTab.HISTORY; Toast.makeText(this@MainActivity, "Workout saved", Toast.LENGTH_SHORT).show() }
+                        },
+                    )
                 } else AppShell(
                     tab = tab, onTab = { tab = it },
                     showBar = when (tab) {
                         AppTab.TIMER -> screen == Screen.EDITOR
                         AppTab.EXERCISES -> exerciseDetail == null
-                        else -> true
+                        AppTab.WORKOUTS -> programDetail == null && !pasteOpen && reviewSpec == null
+                        AppTab.HISTORY -> historyDetail == null
                     },
+                    miniBar = activeWorkout?.let { w -> { MiniWorkoutBar(w) { loggerOpen = true } } },
                 ) { when (tab) {
-                AppTab.WORKOUTS -> WorkoutsTabComingSoon()
+                AppTab.WORKOUTS -> when {
+                    reviewSpec != null -> ProgramReviewScreen(
+                        programs, reviewSpec!!, onBack = { pendingProgram.value = null },
+                        onSaved = { id -> pendingProgram.value = null; pasteOpen = false; programDetail = id },
+                    )
+                    pasteOpen -> PasteProgramScreen(onBack = { pasteOpen = false }, onParsed = { pendingProgram.value = it })
+                    programDetail != null -> ProgramDetailScreen(
+                        logRepo, programs, programDetail!!, hasActiveWorkout = activeWorkout != null,
+                        onBack = { programDetail = null },
+                        onStartDay = { startDay(it) },
+                        onExport = {
+                            exportProgramId = programDetail
+                            exportProgram.launch("program-${programDetail}.json")
+                        },
+                        onDeleted = { programDetail = null },
+                    )
+                    else -> WorkoutsHome(
+                        logRepo, programs, activeWorkout,
+                        onResumeWorkout = { loggerOpen = true },
+                        onStartEmpty = { scope.launch { logRepo.startOrResume(); loggerOpen = true } },
+                        onOpenProgram = { programDetail = it },
+                        onStartDay = { startDay(it) },
+                        onImportFile = { importProgram.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                        onPaste = { pasteOpen = true },
+                    )
+                }
                 AppTab.EXERCISES -> exerciseDetail.let { id ->
                     if (id == null) LibraryScreen(logRepo, onOpen = { exerciseDetail = it })
                     else ExerciseDetailScreen(logRepo, id, onBack = { exerciseDetail = null })
                 }
-                AppTab.HISTORY -> HistoryScreen(
-                    logRepo, onOpen = {},
+                AppTab.HISTORY -> if (historyDetail != null) HistoryDetailScreen(
+                    logRepo, historyDetail!!, onBack = { historyDetail = null },
+                    onRepeat = {
+                        val id = historyDetail!!
+                        scope.launch { logRepo.repeat(id); historyDetail = null; loggerOpen = true }
+                    },
+                    onDelete = {
+                        val id = historyDetail!!
+                        historyDetail = null
+                        scope.launch { logRepo.softDelete(id) }
+                        Toast.makeText(this@MainActivity, "Workout deleted (gone for good when the app restarts)", Toast.LENGTH_LONG).show()
+                    },
+                ) else HistoryScreen(
+                    logRepo, onOpen = { historyDetail = it },
                     onExport = { exportBackup.launch("tempo-timer-backup-${java.time.LocalDate.now()}.json") },
                     onImport = { importBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 )

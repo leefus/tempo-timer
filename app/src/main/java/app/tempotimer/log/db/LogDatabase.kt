@@ -407,6 +407,9 @@ abstract class LogDatabase : RoomDatabase() {
 
         /** For tests. */
         fun inMemory(context: Context): LogDatabase =
-            Room.inMemoryDatabaseBuilder(context, LogDatabase::class.java).allowMainThreadQueries().build()
+            Room.inMemoryDatabaseBuilder(context, LogDatabase::class.java).allowMainThreadQueries()
+                // Run queries on the calling thread so UI tests are deterministic (no background pool).
+                .setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }
+                .build()
     }
 }

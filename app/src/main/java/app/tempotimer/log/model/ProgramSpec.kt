@@ -85,6 +85,7 @@ object SetNotation {
     private val pyramidRe = Regex("""(?:sets?\s+of\s+)?\b(\d+(?:\s*,\s*\d+){2,})\b""", RegexOption.IGNORE_CASE)
     private val singleTimeRe = Regex("""\b($num)\s*(s|sec|secs|seconds|min|mins|minutes)\b""", RegexOption.IGNORE_CASE)
     private val amrapRe = Regex("""\b(amrap|as many reps as possible)\b""", RegexOption.IGNORE_CASE)
+    private val singleRepsRe = Regex("""\b(\d+)\s*(?:-\s*(\d+))?\s*(?:reps?|steps?)\b""", RegexOption.IGNORE_CASE)
 
     private fun seconds(v: Double, unit: String?): Int =
         if (unit != null && unit.lowercase().startsWith("m") && !unit.equals("m", true)) (v * 60).toInt()
@@ -134,8 +135,14 @@ object SetNotation {
                 }
             } else {
                 val t = consume(singleTimeRe)
+                val single = if (t == null) consume(singleRepsRe) else null
                 when {
                     t != null -> { timed = true; working += SetSpec(timeSec = seconds(t.groupValues[1].toDouble(), t.groupValues[2]), weightLb = weight) }
+                    single != null -> {
+                        val a = single.groupValues[1].toInt()
+                        working += SetSpec(repMin = a, repMax = single.groupValues[2].toIntOrNull() ?: a, weightLb = weight, rpe = rpe)
+                        drops.forEach { d -> working += SetSpec(SetType.DROP, repMin = d, repMax = d) }
+                    }
                     consume(amrapRe) != null -> working += SetSpec(SetType.AMRAP, weightLb = weight, rpe = rpe)
                 }
             }

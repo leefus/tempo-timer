@@ -1,6 +1,7 @@
 package app.tempotimer.log.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,11 +52,18 @@ enum class AppTab(val label: String, val icon: ImageVector) {
 
 /** Bottom navigation around the four areas. [showBar] = false on sub-screens. */
 @Composable
-fun AppShell(tab: AppTab, onTab: (AppTab) -> Unit, showBar: Boolean, content: @Composable () -> Unit) {
+fun AppShell(
+    tab: AppTab,
+    onTab: (AppTab) -> Unit,
+    showBar: Boolean,
+    miniBar: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            if (showBar) {
+            if (showBar) Column {
+                miniBar?.invoke()
                 NavigationBar(containerColor = Color.White) {
                     AppTab.entries.forEach { t ->
                         NavigationBarItem(
@@ -71,16 +79,17 @@ fun AppShell(tab: AppTab, onTab: (AppTab) -> Unit, showBar: Boolean, content: @C
     }
 }
 
-/** Placeholder until the logger lands (Phase 1). */
+/** "Workout in progress" bar shown above the tabs while the logger is minimised. */
 @Composable
-fun WorkoutsTabComingSoon() {
-    Column(Modifier.fillMaxSize().background(Color.White)) {
-        LogHeader("Workouts", onBack = null)
-        Text(
-            "Logging workouts arrives in the next update: start a workout, log sets with your " +
-                "previous numbers, supersets and rest timer.\n\nThe exercise library and backup are ready now.",
-            fontSize = 16.sp, color = Color.Gray, modifier = Modifier.padding(20.dp),
-        )
+fun MiniWorkoutBar(w: app.tempotimer.log.db.WorkoutEntity, onOpen: () -> Unit) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().background(Indigo).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Text("▶  ${w.name}", color = Color.White, fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(clock((now - w.startedAt) / 1000), color = Color.White, fontSize = 16.sp)
     }
 }
 
@@ -109,7 +118,7 @@ fun HistoryScreen(repo: LogRepository, onOpen: (Long) -> Unit, onExport: () -> U
         }
         LazyColumn {
             items(rows, key = { it.id }) { r ->
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Column(Modifier.fillMaxWidth().clickable { onOpen(r.id) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(r.name, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
                     val mins = r.endedAt?.let { ((it - r.startedAt) / 60_000).toInt() }
                     Text(
