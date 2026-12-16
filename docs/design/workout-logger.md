@@ -47,6 +47,21 @@ program needs these things the first draft didn't have:
 | **Bands**, **carries** (distance), "each side/arm" | Band note on a set; distance measure; per-side |
 | Day **sections** (Warm-up, Main lifts, Accessories, Core…) | Section label on each planned exercise |
 
+**More patterns, from a published bodybuilding-style program** (structure only, no content reproduced):
+
+| Pattern | Design change |
+|---|---|
+| **Circuits**: pairs, triples, "giant sets", done back-to-back with rest only after the round, × N rounds | Exercise **groups** (superset/circuit) with rounds and rest-after-group; the logger steps through the group each round |
+| **Pyramid reps** per set (e.g. 20, 15, 12, 10, 5, 8, 16) | Per-set rep targets (PlannedSet already allows it) |
+| **Drop sets**, double and triple | Drop sets chained under their parent set |
+| **AMRAP** sets | Set type with no rep target |
+| Week variants that change only **rest** ("same as week 1, rest 50 s") | Week overrides for rest; **density** (less rest at the same work) as a suggestion option |
+| **Two sessions per day** (morning cardio + later lifting) | A day can hold multiple sessions |
+| Shared **warm-up** and **ab** routines referenced by many days | Reusable **blocks** that days include by reference |
+| **Cardio after lifting** with an HR range | Cardio block inside a strength session |
+| **Multi-segment intervals** (e.g. 15 s on / 45 s off × 10, then 10 s / 50 s × 10, warm-up and cool-down) | Needs a **multi-segment Tempo Timer** mode; separate follow-up project |
+| Qualitative loads ("moderate") | Planned weight optional; intensity note |
+
 **Import instead of typing** (Decision D7): structured program documents can be converted once
 into an import file for the app's Import. Such files are personal and are never committed to this repo.
 
@@ -225,7 +240,10 @@ Rough size: comparable to everything built so far, multiplied by about 3. Phase 
 - **D2 Units:** lb by default with kg per exercise? Plate step (2.5 / 5 lb)?
 - **D3 Program shape:** updated after checking real programs: week templates (A/B…) assigned to weeks,
   deload weeks, per-week weights, and day types (strength / cardio / activity / timer). OK?
-- **D4 Set types:** need drop sets and supersets in v1, or later? (Supersets add complexity to the logger.)
+- **D4 Set types:** supersets/circuits, drop sets and AMRAP in v1? Circuit-style programs can't be followed
+  without groups, so I now lean towards **yes** (it adds about 20% to Phase 1).
+- **D9 Multi-segment timer:** add a Tempo Timer mode for interval sessions with several segments
+  (warm-up, block A, block B, cool-down)? Separate from the logger; could come before or after it.
 - **D5 Suggestions:** OK with double progression as default and the numbers in §8? Should I try to get
   the ACSM text verified first? That needs the network allow-list widened, or you paste the passage.
 - **D6 Phase order:** start with Phase 0–1 (log a workout), or Programs first?
