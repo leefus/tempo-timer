@@ -29,6 +29,27 @@ timing, sounds, vibration and music ducking.
 | 11 | Replace Exercise: alternatives | Alternatives = same primary muscle + similar movement, your recent ones first |
 | — (your request) | Suggested increase vs last week | §8 Progression suggestions |
 
+## 2b. Requirements from real-world programs
+
+Checked against the owner's own long-term training plans (private; not reproduced here). A real
+program needs these things the first draft didn't have:
+
+| Real programs use | Design change |
+|---|---|
+| Warm-up sets with set weights (e.g. "15 lb × 10, 25 lb × 8") | **Planned sets**, each warm-up or working, with weight × reps |
+| Tempo written as 4 digits, e.g. **"3010"** | Accept "3010" and "3-0-1-0" (Tempo Timer's parser needs the same fix) |
+| **RPE** targets and an RPE adjustment rule | RPE target per exercise/week, RPE logged per set, RPE-based suggestion mode (§8) |
+| **Set weights per week** (weights rising week by week) | Planned weight can vary by week |
+| **Deload weeks** (fewer sets, reduced weight) | Week type *Deload*, with a **per-program** reduction %, because programs use different amounts |
+| **Alternating weeks** (e.g. a different session on odd vs even weeks) | Week templates (A, B, …) assigned to weeks, plus per-week overrides |
+| **Non-lifting days**: martial-arts class, Zone 2 cardio with a heart-rate target | Day types: Strength, Cardio (duration + HR target), Activity, **Tempo Timer workout** (links a saved timer workout) |
+| **Equipment ceiling** (e.g. max dumbbell weight) → progress via tempo, bands, sets | Max weight per equipment; when reached, suggest reps, tempo or sets instead of weight |
+| **Bands**, **carries** (distance), "each side/arm" | Band note on a set; distance measure; per-side |
+| Day **sections** (Warm-up, Main lifts, Accessories, Core…) | Section label on each planned exercise |
+
+**Import instead of typing** (Decision D7): structured program documents can be converted once
+into an import file for the app's Import. Such files are personal and are never committed to this repo.
+
 ## 3. Navigation
 
 Bottom bar on the main screen: **Timer | Workouts | Exercises | History**.
@@ -131,6 +152,15 @@ Shown as a hint in the lbs/Reps boxes and as a line under the exercise, e.g.
 4. **Timed / bodyweight** → +1 rep or +5 s per set.
 5. **Week-over-week volume** shown as "+6% vs last week"; a gentle note above **+20%** in one week.
 
+**Other modes and limits** (from your programs, §2b):
+- **RPE mode:** if your logged RPE is **2+ points below** the target → +5 lb next time; **2+ above** →
+  −5 lb (a common autoregulation rule; the step is a setting).
+- **Program-prescribed weights win:** if the program says 40 lb this week, the suggestion only comments
+  ("last week 35 × 10, 10, 10, so 40 looks right" or "consider staying at 35").
+- **Deload weeks:** never suggest increases; show the deload target instead.
+- **Equipment ceiling:** at your max dumbbell weight, suggest +reps, slower tempo (e.g. 3010 → 5010) or
+  +1 set instead of more weight.
+
 Sources and honesty: progressive overload is a core principle in the ACSM position stand
 *Progression Models in Resistance Training for Healthy Adults* (Med Sci Sports Exerc 2009;41(3):687-708,
 [PubMed](https://pubmed.ncbi.nlm.nih.gov/19204579/)). It is commonly summarised as "increase load about
@@ -144,13 +174,18 @@ note is a cautious heuristic, not a research threshold. All numbers are settings
 Exercise(id, name, source[DATASET|CUSTOM], category, equipment, primaryMuscles, secondaryMuscles,
          force, mechanic, level, instructions, measure[WEIGHT_REPS|PER_SIDE|BODYWEIGHT|TIME|DISTANCE],
          defaultRestSec, weightUnit, photoUri?, archived)
-Program(id, name, description, goal, level, weeks, createdAt, activeSince?)
-ProgramDay(id, programId, week, dayIndex, name, scheduleLabel?)
-PlannedExercise(id, dayId, exerciseId, position, sets, repMin, repMax, timeSec?, tempo?, restSec?)
-Workout(id, name, programDayId?, startedAt, endedAt?, status[IN_PROGRESS|FINISHED|CANCELLED], note)
+Program(id, name, description, goal, level, weeks, deloadPercent, createdAt, activeSince?)
+ProgramWeek(programId, week, template[A|B|…], type[NORMAL|DELOAD], phaseLabel?, rpeTarget?)
+ProgramDay(id, programId, template, dayIndex, name, scheduleLabel?,
+           kind[STRENGTH|CARDIO|ACTIVITY|TIMER], durationMin?, hrMin?, hrMax?, timerWorkoutId?)
+PlannedExercise(id, dayId, exerciseId, position, section?, tempo?, restSec?, rpeTarget?, perSide, note?)
+PlannedSet(id, plannedExerciseId, index, type[WARMUP|WORKING], weight?, repMin?, repMax?,
+           timeSec?, distance?, weekFrom?, weekTo?, band?)   // per-week weights via week ranges
+Workout(id, name, programDayId?, week?, startedAt, endedAt?, status[IN_PROGRESS|FINISHED|CANCELLED], note)
 WorkoutExercise(id, workoutId, exerciseId, position, note, restSec?, unit)
 SetEntry(id, workoutExerciseId, index, type[NORMAL|WARMUP|FAILURE|DROP], weight?, reps?, timeSec?,
-         distance?, completed, completedAt?)
+         distance?, rpe?, band?, completed, completedAt?)
+EquipmentLimit(equipment, maxWeight, step)   // e.g. dumbbell, 50 lb, 2.5 lb
 ```
 - **"Previous"** = latest FINISHED workout's SetEntry for the same exercise and set index (indexed query).
 - Weights stored in **kg internally** (exact), shown in your unit; rounding only for display.
@@ -188,8 +223,13 @@ Rough size: comparable to everything built so far, multiplied by about 3. Phase 
   photos onto your phone for personal use only (still unclear copyright; never bundled), or (c) simple
   muscle-group icons I draw.
 - **D2 Units:** lb by default with kg per exercise? Plate step (2.5 / 5 lb)?
-- **D3 Program shape:** OK with "define a week, repeat it, then edit weeks"?
+- **D3 Program shape:** updated after checking real programs: week templates (A/B…) assigned to weeks,
+  deload weeks, per-week weights, and day types (strength / cardio / activity / timer). OK?
 - **D4 Set types:** need drop sets and supersets in v1, or later? (Supersets add complexity to the logger.)
 - **D5 Suggestions:** OK with double progression as default and the numbers in §8? Should I try to get
   the ACSM text verified first? That needs the network allow-list widened, or you paste the passage.
 - **D6 Phase order:** start with Phase 0–1 (log a workout), or Programs first?
+- **D7 Import your programs:** convert your own program documents into a personal import file during
+  Phase 2? (Which documents: discussed in chat, not recorded here.)
+- **D8 Default suggestion mode:** double progression, RPE-based, or both
+  (RPE when you log it, double progression otherwise)?
