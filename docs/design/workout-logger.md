@@ -237,7 +237,7 @@ Rough size: comparable to everything built so far, multiplied by about 3. Phase 
 - **D1 Exercise photos.** (a) none + your own photos (recommended), (b) let the app download dataset
   photos onto your phone for personal use only (still unclear copyright; never bundled), or (c) simple
   muscle-group icons I draw.
-- **D2 Units:** lb by default with kg per exercise? Plate step (2.5 / 5 lb)?
+- **D2 Units:** **Decided:** lb, plate step 2.5 lb (suggested weights round to 2.5 lb).
 - **D3 Program shape:** updated after checking real programs: week templates (A/B…) assigned to weeks,
   deload weeks, per-week weights, and day types (strength / cardio / activity / timer). OK?
 - **D4 Set types:** supersets/circuits, drop sets and AMRAP in v1? Circuit-style programs can't be followed
