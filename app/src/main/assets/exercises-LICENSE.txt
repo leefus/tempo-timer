@@ -1,0 +1,5 @@
+exercises.json: exercise data (names, categories, equipment, muscles, instructions) from
+free-exercise-db, https://github.com/yuhonas/free-exercise-db (revision 1970b4a, 2026-12-14),
+released into the public domain under The Unlicense. Images from that project are NOT included.
+Fields kept: id, name, category, equipment, primaryMuscles, secondaryMuscles, force, mechanic,
+level, instructions.

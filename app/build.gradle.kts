@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 /*
@@ -27,8 +28,8 @@ android {
         applicationId = "app.tempotimer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.11"
+        versionCode = 13
+        versionName = "1.12"
     }
 
     signingConfigs {
@@ -54,6 +55,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    // Room writes its schema here so database migrations can be tested against real history.
+    sourceSets { getByName("test").assets.srcDir("$projectDir/schemas") }
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -71,6 +74,12 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    // Workout logger database
+    implementation("androidx.room:room-runtime:2.7.2")
+    implementation("androidx.room:room-ktx:2.7.2")
+    ksp("androidx.room:room-compiler:2.7.2")
+    testImplementation("androidx.room:room-testing:2.7.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     testImplementation("junit:junit:4.13.2")
     // Screenshot tests: render Compose screens on the JVM (no emulator needed).
     testImplementation("org.robolectric:robolectric:4.18.1")
@@ -83,6 +92,8 @@ dependencies {
 
 // Unit + screenshot tests run against the debug variant only (the Compose test
 // activity is debug-only), so `./gradlew test` stays green.
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
 }

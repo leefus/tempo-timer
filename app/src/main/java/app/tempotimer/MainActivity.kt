@@ -25,6 +25,19 @@ import app.tempotimer.ui.SettingsScreen
 import app.tempotimer.ui.TempoScreen
 import app.tempotimer.ui.RunScreen
 import app.tempotimer.ui.TempoTheme
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import app.tempotimer.log.data.Backup
+import app.tempotimer.log.data.LogRepository
+import app.tempotimer.log.ui.AppShell
+import app.tempotimer.log.ui.AppTab
+import app.tempotimer.log.ui.ExerciseDetailScreen
+import app.tempotimer.log.ui.HistoryScreen
+import app.tempotimer.log.ui.LibraryScreen
+import app.tempotimer.log.ui.WorkoutsTabComingSoon
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import app.tempotimer.ui.WorkoutActions
 import app.tempotimer.ui.WorkoutsScreen
 import app.tempotimer.data.WorkoutStore
@@ -47,6 +60,34 @@ class MainActivity : ComponentActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* works either way */ }
 
+    private val logRepo by lazy { LogRepository.get(this) }
+
+    /** Backup: write the logger data to a file the user picks. */
+    private val exportBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri ?: return@registerForActivityResult
+        lifecycleScope.launch {
+            val msg = runCatching {
+                val text = Backup.export(logRepo)
+                withContext(Dispatchers.IO) { contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) } }
+                "Backup saved"
+            }.getOrElse { "Backup failed: ${it.message}" }
+            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Restore: merge a backup file into the logger data (never deletes anything). */
+    private val importBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@registerForActivityResult
+        lifecycleScope.launch {
+            val msg = runCatching {
+                val text = withContext(Dispatchers.IO) { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }
+                val r = Backup.import(logRepo, text)
+                "Imported ${r.workouts} workouts (${r.skipped} already here), ${r.customExercises} custom exercises"
+            }.getOrElse { "Import failed: ${it.message}" }
+            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -54,11 +95,18 @@ class MainActivity : ComponentActivity() {
         val workoutStore = WorkoutStore(this)
         previewSound = SoundPlayer(this)
         previewHaptics = Haptics(this)
+        // Exercise library (first start only) and clean-up of deleted history.
+        lifecycleScope.launch(Dispatchers.IO) {
+            logRepo.importLibraryIfNeeded { assets.open("exercises.json").bufferedReader().use { it.readText() } }
+            logRepo.purgeDeleted()
+        }
 
         setContent {
             TempoTheme {
                 var settings by remember { mutableStateOf(store.load()) }
                 var screen by rememberSaveable { mutableStateOf(Screen.EDITOR) }
+                var tab by rememberSaveable { mutableStateOf(AppTab.TIMER) }
+                var exerciseDetail by rememberSaveable { mutableStateOf<Long?>(null) }
                 val update: (TimerSettings) -> Unit = { settings = it; store.save(it) }
                 val run by TimerEngine.state.collectAsStateWithLifecycle()
 
@@ -125,7 +173,25 @@ class MainActivity : ComponentActivity() {
                         onExit = TimerEngine::exit,
                         onFinishNow = TimerEngine::finishNow,
                     )
-                } else when (screen) {
+                } else AppShell(
+                    tab = tab, onTab = { tab = it },
+                    showBar = when (tab) {
+                        AppTab.TIMER -> screen == Screen.EDITOR
+                        AppTab.EXERCISES -> exerciseDetail == null
+                        else -> true
+                    },
+                ) { when (tab) {
+                AppTab.WORKOUTS -> WorkoutsTabComingSoon()
+                AppTab.EXERCISES -> exerciseDetail.let { id ->
+                    if (id == null) LibraryScreen(logRepo, onOpen = { exerciseDetail = it })
+                    else ExerciseDetailScreen(logRepo, id, onBack = { exerciseDetail = null })
+                }
+                AppTab.HISTORY -> HistoryScreen(
+                    logRepo, onOpen = {},
+                    onExport = { exportBackup.launch("tempo-timer-backup-${java.time.LocalDate.now()}.json") },
+                    onImport = { importBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                )
+                AppTab.TIMER -> when (screen) {
                     Screen.EDITOR -> EditorScreen(
                         settings = settings,
                         onChange = update,
@@ -173,6 +239,7 @@ class MainActivity : ComponentActivity() {
                         onBack = { screen = Screen.EDITOR },
                     )
                 }
+                } }
 
                 pendingLoad?.let { (w, andStart) ->
                     AlertDialog(

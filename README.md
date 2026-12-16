@@ -55,8 +55,19 @@ An interval workout timer for Android (Kotlin + Jetpack Compose).
 |---|---|---|---|
 | ![](docs/screenshots/6_settings.png) | ![](docs/screenshots/7_exercises.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/9_exercise_rest.png) |
 
+## Workout logger (in progress)
+Design: [docs/design/workout-logger.md](docs/design/workout-logger.md). Bottom tabs: **Timer | Workouts |
+Exercises | History**.
+- **Phase 0 (1.12):** exercise library of 887 exercises (search, muscle/equipment filters, instructions,
+  "logged as" type you can correct, custom exercises), on-phone database, **backup export/import**
+  (History → ⋮; import merges and never deletes).
+- **Phase 1 (next):** log workouts: sets with Previous, supersets/circuits, drop sets, AMRAP, rest timer, history.
+
+Exercise data: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), public domain (Unlicense).
+Its images are not included (their copyright status is unclear).
+
 ## Install
-Sideload `dist/TempoTimer-1.11.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.12.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built

@@ -78,7 +78,7 @@ fun WorkoutsScreen(
 
     Box(Modifier.fillMaxSize().background(Color.White)) {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader("Workouts: ${workouts.size}", onBack)
+            ScreenHeader("Saved timers: ${workouts.size}", onBack)
             if (workouts.isEmpty()) {
                 Text(
                     "No saved workouts. Set up a timer and tap + on the main screen to save it.",
