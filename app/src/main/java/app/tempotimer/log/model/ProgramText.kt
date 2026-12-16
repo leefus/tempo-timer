@@ -22,7 +22,10 @@ object ProgramText {
     private val dayRe = Regex("""^\s*(?:#+\s*)?((?:$weekdays)\b|day\s*\d+)\s*(?:[:\-–—.]\s*)?(.*)$""", RegexOption.IGNORE_CASE)
     private val markdownDayRe = Regex("""^\s*##+\s*(.+)$""")
     private val groupRe = Regex("""^\s*(superset|super-set|circuit|giant\s*set|tri-?set|couplet|triplet)\b(.*)$""", RegexOption.IGNORE_CASE)
-    private val roundsRe = Regex("""(?:\b(?:do\s+this|repeat|x)\s*(\d+)\s*(?:times|rounds)?|\b(\d+)\s*(?:rounds|times)\b)""", RegexOption.IGNORE_CASE)
+    // Only explicit phrases: "4 rounds", "do this 4 times", "repeat 4", or a line that is just "x4".
+    // ("3 x 5" is sets x reps, not rounds.)
+    private val roundsRe = Regex("""(?:\b(?:do\s+this|repeat)\s*(\d+)\s*(?:times|rounds)?|\b(\d+)\s*(?:rounds|times)\b|^\s*[x×]\s*(\d+)\s*$)""", RegexOption.IGNORE_CASE)
+    private fun rounds(m: MatchResult) = (1..3).firstNotNullOfOrNull { m.groupValues[it].toIntOrNull() }
     private val restLineRe = Regex("""^\s*rest\s+(\d+)\s*(s|sec|secs|seconds|m|min|mins|minutes|minute)?\b.*$""", RegexOption.IGNORE_CASE)
     private val bulletRe = Regex("""^\s*(?:[-•*▪■◦]+|\d+[.)]|[A-Za-z]\d[.)]?)\s+""")
     private val notationStart = Regex(
@@ -103,7 +106,7 @@ object ProgramText {
                 group = nextGroup++
                 groupStart = d.exercises.size
                 val tail = gm.groupValues[2]
-                groupRounds = roundsRe.find(tail)?.let { (it.groupValues[1].ifEmpty { it.groupValues[2] }).toIntOrNull() }
+                groupRounds = roundsRe.find(tail)?.let { rounds(it) }
                 groupRest = SetNotation.parse(tail).restSec
                 section = line.trimEnd(':').replace(Regex("""\(.*\)"""), "").trim().ifEmpty { null }
                 continue
@@ -120,13 +123,13 @@ object ProgramText {
                     d.exercises[d.exercises.lastIndex] = last.copy(restSec = last.restSec ?: sec)
                 }
                 val r = roundsRe.find(line)
-                if (r != null && group != null) groupRounds = (r.groupValues[1].ifEmpty { r.groupValues[2] }).toIntOrNull()
+                if (r != null && group != null) groupRounds = rounds(r)
                 continue
             }
             if (group != null) {
                 val r = roundsRe.find(line)
                 if (r != null && notationStart.find(line.replace(r.value, "")) == null && line.length < 40) {
-                    groupRounds = (r.groupValues[1].ifEmpty { r.groupValues[2] }).toIntOrNull(); continue
+                    groupRounds = rounds(r); continue
                 }
             }
 
