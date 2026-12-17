@@ -29,6 +29,19 @@ class LogRepository(val db: LogDatabase, private val now: () -> Long = System::c
         return items.size
     }
 
+    /**
+     * Adds library entries that aren't in the database yet (new entries in an app update).
+     * Skips any whose name matches an exercise you already have, so a custom exercise you
+     * made earlier is never duplicated. Returns the number added.
+     */
+    suspend fun syncLibrary(json: () -> String): Int = db.withTransaction {
+        val ids = ex.sourceIds().toHashSet()
+        val names = ex.allNames().map { it.lowercase() }.toHashSet()
+        val items = parseDataset(json()).filter { it.sourceId !in ids && it.name.lowercase() !in names }
+        if (items.isNotEmpty()) ex.insertAll(items)
+        items.size
+    }
+
     suspend fun addCustomExercise(e: ExerciseEntity): Long = ex.insert(e.copy(id = 0, custom = true, sourceId = null))
     suspend fun updateExercise(e: ExerciseEntity) = ex.update(e)
 

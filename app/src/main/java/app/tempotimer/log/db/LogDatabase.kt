@@ -241,6 +241,9 @@ interface ExerciseDao {
     @Query("SELECT COUNT(*) FROM exercise WHERE sourceId IS NOT NULL")
     suspend fun datasetCount(): Int
 
+    @Query("SELECT sourceId FROM exercise WHERE sourceId IS NOT NULL") suspend fun sourceIds(): List<String>
+    @Query("SELECT name FROM exercise") suspend fun allNames(): List<String>
+
     @Insert suspend fun insertAll(items: List<ExerciseEntity>)
     @Insert suspend fun insert(item: ExerciseEntity): Long
     @Update suspend fun update(item: ExerciseEntity)

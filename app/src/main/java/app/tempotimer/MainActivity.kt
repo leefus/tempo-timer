@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity() {
         // Exercise library (first start only) and clean-up of deleted history.
         lifecycleScope.launch(Dispatchers.IO) {
             logRepo.importLibraryIfNeeded { assets.open("exercises.json").bufferedReader().use { it.readText() } }
+            logRepo.syncLibrary { assets.open("exercises-extra.json").bufferedReader().use { it.readText() } }
             logRepo.purgeDeleted()
         }
 

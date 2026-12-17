@@ -67,6 +67,21 @@ class LogRepositoryTest {
         assertEquals(Measure.WEIGHT_REPS, byMeasure.maxBy { it.value }.key)
     }
 
+    @Test fun `add-on exercises sync once and never duplicate your own`() = runBlocking {
+        repo.importLibraryIfNeeded { File("src/main/assets/exercises.json").readText() }
+        // You already made "Dragon Flag" yourself (e.g. from a program import)
+        val mine = repo.addCustomExercise(ExerciseEntity(name = "dragon flag", measure = Measure.BODYWEIGHT))
+        val extra = File("src/main/assets/exercises-extra.json").readText()
+        assertEquals(7, repo.syncLibrary { extra })           // 8 in the file, yours is kept
+        assertEquals(0, repo.syncLibrary { extra })           // next start: nothing added
+        val all = db.exercises().all()
+        assertEquals(1, all.count { it.name.equals("Dragon Flag", ignoreCase = true) })
+        assertEquals(mine, all.first { it.name.equals("Dragon Flag", ignoreCase = true) }.id)
+        assertEquals(Measure.PER_SIDE, db.exercises().bySource("tt_Incline_One-Arm_Push-Up")?.measure)
+        assertEquals(Measure.BODYWEIGHT, db.exercises().bySource("tt_Planche_Push-Up")?.measure)
+        assertEquals(887 + 7, all.count { it.sourceId != null })
+    }
+
     @Test fun `only one workout in progress - start resumes it`() = runBlocking {
         val a = repo.startOrResume()
         assertEquals(a, repo.startOrResume())
