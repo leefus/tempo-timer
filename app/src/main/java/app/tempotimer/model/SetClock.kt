@@ -24,6 +24,10 @@ object SetClock {
         val startWith: StartWith = StartWith.LOWERING,
         /** Planned reps; 0 = unknown (tempo cues keep going). */
         val reps: Int = 0,
+        /** Get-ready seconds. 0 right after a rest: the rest timer already counted 3-2-1. */
+        val leadInSec: Int = LEAD_IN_SEC,
+        /** Play the start sound when the set begins (off when the rest timer's "go" just played). */
+        val announceStart: Boolean = true,
     )
 
     data class Snapshot(
@@ -50,7 +54,7 @@ object SetClock {
     private fun plannedMs(spec: Spec) = if (spec.reps > 0) spec.reps * repMs(spec) else Long.MAX_VALUE
 
     fun at(elapsedMs: Long, spec: Spec): Snapshot {
-        val lead = LEAD_IN_SEC * 1000L
+        val lead = spec.leadInSec * 1000L
         if (elapsedMs < lead) {
             val left = ((lead - elapsedMs + 999) / 1000).toInt()
             val shown = if (spec.kind == Kind.COUNTDOWN) spec.seconds else 0
@@ -78,7 +82,7 @@ object SetClock {
         // Lead-in ticks: 3, 2, 1
         if (now.leadIn != null && now.leadIn != before?.leadIn) out += Cue.Tick
         val started = now.leadIn == null && (before == null || before.leadIn != null)
-        if (started) out += Cue.Start
+        if (started && spec.announceStart) out += Cue.Start
         if (now.leadIn == null) when (spec.kind) {
             Kind.COUNTDOWN -> {
                 if (now.finished) { if (before?.finished != true) out += Cue.Stop }

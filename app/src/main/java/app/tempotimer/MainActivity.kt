@@ -50,6 +50,7 @@ import app.tempotimer.log.data.Programs
 import app.tempotimer.log.model.ProgramSpec
 import app.tempotimer.engine.RestTimer
 import app.tempotimer.engine.SetTimer
+import app.tempotimer.log.ui.GuidedScreen
 import app.tempotimer.model.SetClock
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -169,6 +170,8 @@ class MainActivity : ComponentActivity() {
                 var loggerOpen by rememberSaveable { mutableStateOf(false) }
                 /** null, "add", or "replace:<entryId>:<muscle>" */
                 var picker by rememberSaveable { mutableStateOf<String?>(null) }
+                var guidedOpen by rememberSaveable { mutableStateOf(false) }
+                var askRunMode by remember { mutableStateOf(false) }
                 var programDetail by rememberSaveable { mutableStateOf<Long?>(null) }
                 var pasteOpen by rememberSaveable { mutableStateOf(false) }
                 var historyDetail by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -206,13 +209,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 fun startDay(dayId: Long) = scope.launch {
-                    if (programs.startDay(dayId) != null) loggerOpen = true
+                    if (programs.startDay(dayId) != null) { loggerOpen = true; askRunMode = true }
                     else Toast.makeText(this@MainActivity, "Finish the workout in progress first", Toast.LENGTH_LONG).show()
                 }
                 val update: (TimerSettings) -> Unit = { settings = it; store.save(it) }
                 val run by TimerEngine.state.collectAsStateWithLifecycle()
                 // Status/navigation bar icons: light on dark screens (and on the coloured run screen).
-                val lightIcons = darkTheme || run.active
+                val lightIcons = darkTheme || run.active || (guidedOpen && loggerOpen && activeWorkout != null)
                 LaunchedEffect(lightIcons) {
                     val t = android.graphics.Color.TRANSPARENT
                     enableEdgeToEdge(
@@ -235,6 +238,15 @@ class MainActivity : ComponentActivity() {
                 var lastRun by remember { mutableStateOf(settings) }
                 /** The logger set being timed, so its actual time is recorded when the run ends. */
                 var timedSetId by rememberSaveable { mutableStateOf<Long?>(null) }
+                if (askRunMode && activeWorkout != null) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { askRunMode = false },
+                        title = { Text("How do you want to run it?") },
+                        text = { Text("Run on timer: the big timer walks you through every set and rest, shows what's next, and ticks sets in the log as you go. You can switch to the log any time.") },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { askRunMode = false; guidedOpen = true }) { Text("Run on timer") } },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = { askRunMode = false }) { Text("Log it") } },
+                    )
+                }
                 var session by remember { mutableStateOf(sessionPrefs.session) }
                 var editingSession by remember { mutableStateOf(false) }
                 /** Bumped when a timed exercise's linked timer changes (prefs aren't observable). */
@@ -316,6 +328,19 @@ class MainActivity : ComponentActivity() {
                             scope.launch { ids.firstOrNull()?.let { logRepo.replaceExercise(entryId.toLong(), wid, it) }; picker = null }
                         })
                     }
+                } else if (loggerOpen && activeWorkout != null && guidedOpen) {
+                    GuidedScreen(
+                        logRepo, activeWorkout!!.id,
+                        onBack = { guidedOpen = false },
+                        startWith = settings.startWith,
+                        timerNameFor = { id -> timerLinks.let { sessionPrefs.timerFor(id)?.let { t -> workouts.firstOrNull { it.id == t }?.name } } },
+                        onRunTimed = { set, exercise ->
+                            val linked = sessionPrefs.timerFor(exercise.id)?.let { t -> workouts.firstOrNull { it.id == t } }
+                            val structure = linked?.settings ?: SessionTimer.countdown(exercise.name, set.timeSec ?: 60)
+                            timedSetId = set.id
+                            startWorkout(settings.withStructureOf(structure))
+                        },
+                    )
                 } else if (loggerOpen && activeWorkout != null) {
                     LoggerScreen(
                         logRepo, activeWorkout!!.id,
@@ -324,6 +349,7 @@ class MainActivity : ComponentActivity() {
                         onReplace = { entryId, muscle -> picker = "replace:$entryId:$muscle" },
                         onFinished = { saved ->
                             loggerOpen = false
+                            guidedOpen = false
                             if (saved) { tab = AppTab.HISTORY; Toast.makeText(this@MainActivity, "Workout saved", Toast.LENGTH_SHORT).show() }
                         },
                         onRunTimed = { set, exercise ->
@@ -336,6 +362,7 @@ class MainActivity : ComponentActivity() {
                         timerNameFor = { id -> timerLinks.let { sessionPrefs.timerFor(id)?.let { t -> workouts.firstOrNull { it.id == t }?.name } } },
                         onLinkTimer = { id, t -> sessionPrefs.setTimer(id, t); timerLinks++ },
                         startWith = settings.startWith,
+                        onRunGuided = { guidedOpen = true },
                     )
                 } else AppShell(
                     tab = tab, onTab = { tab = it },
@@ -372,6 +399,7 @@ class MainActivity : ComponentActivity() {
                                 if (s.enabled) logRepo.startSession(s.warmupName, s.warmupMin * 60, s.finisherName, s.finisherMin * 60)
                                 else logRepo.startOrResume()
                                 loggerOpen = true
+                                askRunMode = s.enabled
                             }
                         },
                         sessionSummary = session.summary,

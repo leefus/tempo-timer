@@ -111,6 +111,42 @@ class LogScreenshotTest {
         ctrl.stop()
     }
 
+    @Test fun guidedSet() {
+        val (p, id) = program()
+        val w = runBlocking {
+            val day = repo.db.programs().days(id).first().day.id
+            val w = p.startDay(day)!!
+            // Superset A (bench + pulldown, 4 rounds) done; now Pendlay Row's warm-up is ticked too.
+            val full = repo.db.workouts().full(w)!!.ordered
+            full.filter { it.entry.groupId != null }.flatMap { it.sets }.forEach { repo.toggleComplete(it) }
+            repo.toggleComplete(full.first { it.exercise.name.startsWith("Pendlay") }.sets.first())
+            w
+        }
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(1))
+        compose.setContent { TempoTheme { app.tempotimer.log.ui.GuidedScreen(repo, w, onBack = {}) } }
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("Pendlay Row", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        // Let the set timer get past get-ready into rep 2 (3 s + 5.5 s).
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(8_500))
+        compose.mainClock.advanceTimeBy(300)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/30_guided_set.png")
+        app.tempotimer.engine.SetTimer.stop()
+    }
+
+    @Test fun guidedRest() {
+        val (p, id) = program()
+        val w = runBlocking {
+            val day = repo.db.programs().days(id).first().day.id
+            p.startDay(day)!!
+        }
+        app.tempotimer.engine.RestTimer.start(75)
+        compose.setContent { TempoTheme { app.tempotimer.log.ui.GuidedScreen(repo, w, onBack = {}) } }
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("Next:", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/31_guided_rest.png")
+        app.tempotimer.engine.RestTimer.stop()
+    }
+
     @Test fun sessionLogger() {
         val w = runBlocking {
             val w = repo.startSession("Warm-up", 600, "Max Trainer", 2100)!!

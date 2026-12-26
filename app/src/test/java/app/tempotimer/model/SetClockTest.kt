@@ -87,4 +87,13 @@ class SetClockTest {
         assertNull(SetClock.parseTempo("slow"))
         assertNull(SetClock.parseTempo(null))
     }
+
+    @Test fun `straight after a rest - no get-ready and no second go`() {
+        val spec = SetClock.Spec(SetClock.Kind.COUNTDOWN, seconds = 4, leadInSec = 0, announceStart = false)
+        assertNull(SetClock.at(0, spec).leadIn)
+        assertEquals(4, SetClock.at(0, spec).display)
+        assertEquals(listOf(Cue.Tick, Cue.Tick, Cue.Tick, Cue.Stop), run(spec, 20_000))
+        val reps = SetClock.Spec(SetClock.Kind.COUNT_UP, tempo = Tempo(1, 0, 1, 0), reps = 1, leadInSec = 0, announceStart = false)
+        assertEquals(listOf(Cue.Part(RepPart.UP), Cue.Stop), run(reps, 10_000))
+    }
 }

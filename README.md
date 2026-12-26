@@ -67,6 +67,12 @@ each with its own name, work, rest, cycles, sets and a rest before it, e.g. 10:0
 | ![](docs/screenshots/19_editor_blocks_list.png) | ![](docs/screenshots/18_run_block.png) |
 
 ## Workout logger and programs
+- **Run on timer:** starting a program day or your session asks *Log it* / *Run on timer*; the logger's ▶ opens it any time. The big timer walks the workout set by set (supersets alternate round by round): exercise name, `Set 2 of 4 · 135 lb × 10`, count-up with tempo cues (or a countdown for timed sets), a big **Done**, then rest with −15/+15/Skip/Edit set and *Next* / *Up next*. Each set is ticked in the log; the current step is simply the first unticked set, so you can switch between the log and the timer freely.
+
+| Set | Rest |
+|---|---|
+| ![](docs/screenshots/30_guided_set.png) | ![](docs/screenshots/31_guided_rest.png) |
+
 - **Timers inside each exercise card** (one runs at a time; starting one stops the rest timer):
   - Timed sets (plank, holds, warm-up): ▶ gives a 3-2-1 get-ready, counts down in the card, then ticks the set (which starts rest). Exercises linked to a saved multi-block timer still open the full run screen.
   - Rep sets: the ⏱ button counts up; with a program tempo (e.g. `3010`) it cues each rep part (up / down / hold) and shows `Rep 2 of 10`, with the stop tone after the planned reps.
@@ -101,7 +107,7 @@ Exercise data: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), 
 Its images are not included (their copyright status is unclear).
 
 ## Install
-Sideload `dist/TempoTimer-1.18.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.19.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built

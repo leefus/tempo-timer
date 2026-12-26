@@ -117,6 +117,8 @@ fun LoggerScreen(
     onLinkTimer: (exerciseId: Long, savedTimerId: String?) -> Unit = { _, _ -> },
     /** Tempo order for in-card rep timers (the timer's Start-with setting). */
     startWith: StartWith = StartWith.LOWERING,
+    /** Open the big timer for this workout ("Run on timer"). */
+    onRunGuided: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onMinimise)
     KeepScreenOn()
@@ -138,14 +140,7 @@ fun LoggerScreen(
         entries.forEach { e -> if (e.exercise.id !in previous) previous[e.exercise.id] = repo.previous(e.exercise.id, workoutId) }
     }
 
-    fun tick(e: WorkoutExerciseWithSets, s: SetEntity) = scope.launch {
-        SetTimer.stop(s.id)
-        val nowDone = repo.toggleComplete(s)
-        if (!nowDone) return@launch
-        val all = entries.map { RestRules.Entry(it.entry.id, it.entry.position, it.entry.groupId, it.entry.restSec, it.exercise.restSec) }
-        val me = all.first { it.id == e.entry.id }
-        RestRules.restAfterTick(me, all)?.let(RestTimer::start)
-    }
+    fun tick(e: WorkoutExerciseWithSets, s: SetEntity) = scope.launch { completeSet(repo, entries, e, s) }
 
     // A set's countdown reached zero: tick it off (which starts the rest timer as usual).
     val currentEntries by rememberUpdatedState(entries)
@@ -174,6 +169,11 @@ fun LoggerScreen(
             Column(Modifier.weight(1f).clickable { renaming = true }) {
                 Text(w.workout.name, color = Dojo.ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(clock((now - w.workout.startedAt) / 1000), color = Dojo.muted, style = Digits, fontSize = 16.sp)
+            }
+            if (onRunGuided != null) {
+                IconButton(onClick = onRunGuided) {
+                    Icon(Icons.Filled.PlayArrow, "Run on timer", tint = Dojo.accent, modifier = Modifier.size(32.dp))
+                }
             }
             Button(
                 onClick = { confirmFinish = true },
