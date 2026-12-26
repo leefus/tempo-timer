@@ -121,6 +121,21 @@ data class RunState(
             return "$set/${i.totalSets}•$cycle/${i.totalCycles}"
         }
 
+    /** Plain-words counter: "Round 3 of 8 · Set 1 of 2" (the set part only when there are several sets). */
+    val counterText: String
+        get() {
+            val i = counted
+            val done = finished && !finishedEarly
+            val sets = i?.totalSets ?: totalSets
+            val cycles = i?.totalCycles ?: totalCycles
+            val set = if (done) sets else i?.set ?: 1
+            val cycle = if (done) cycles else i?.cycle ?: 1
+            return "Round $cycle of $cycles" + if (sets > 1) " · Set $set of $sets" else ""
+        }
+
+    /** Seconds left in the whole workout (rounded up). */
+    val remainingTotalSeconds: Int get() = (((totalMs - elapsedMs).coerceAtLeast(0) + 999) / 1000).toInt()
+
     /** Number of blocks (1 for an ordinary timer). */
     val blockCount: Int get() = intervals.maxOfOrNull { it.block } ?: 1
 

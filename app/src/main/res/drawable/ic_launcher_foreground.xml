@@ -7,7 +7,7 @@
     <path android:fillColor="#FFFFFF"
         android:pathData="M54,34a22,22 0,1 1,0 44a22,22 0,1 1,0 -44zM54,40a16,16 0,1 0,0 32a16,16 0,1 0,0 -32z" />
     <!-- elapsed wedge -->
-    <path android:fillColor="#FF7043" android:pathData="M54,56L54,40A16,16 0,0 1,70 56z" />
+    <path android:fillColor="#E53935" android:pathData="M54,56L54,40A16,16 0,0 1,70 56z" />
     <!-- hand -->
     <path android:fillColor="#FFFFFF" android:pathData="M52.5,44h3v13h-3z" />
 </vector>

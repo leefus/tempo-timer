@@ -39,7 +39,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tempotimer.log.data.LogRepository
-import app.tempotimer.ui.Indigo
+import app.tempotimer.ui.Dojo
+import app.tempotimer.ui.Digits
+import app.tempotimer.ui.GroupColors
 import java.text.DateFormat
 import java.util.Date
 
@@ -64,7 +66,7 @@ fun AppShell(
         bottomBar = {
             if (showBar) Column {
                 miniBar?.invoke()
-                NavigationBar(containerColor = Color.White) {
+                NavigationBar(containerColor = Dojo.card) {
                     AppTab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = t == tab, onClick = { onTab(t) },
@@ -85,11 +87,11 @@ fun MiniWorkoutBar(w: app.tempotimer.log.db.WorkoutEntity, onOpen: () -> Unit) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
     androidx.compose.foundation.layout.Row(
-        Modifier.fillMaxWidth().background(Indigo).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().background(Dojo.accent).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
-        Text("▶  ${w.name}", color = Color.White, fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f))
-        Text(clock((now - w.startedAt) / 1000), color = Color.White, fontSize = 16.sp)
+        Text("▶  ${w.name}", color = Dojo.onAccent, fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(clock((now - w.startedAt) / 1000), color = Dojo.onAccent, style = Digits, fontSize = 16.sp)
     }
 }
 
@@ -99,10 +101,10 @@ fun HistoryScreen(repo: LogRepository, onOpen: (Long) -> Unit, onExport: () -> U
     val rows by remember { repo.db.workouts().history() }.collectAsState(initial = emptyList())
     var menu by remember { mutableStateOf(false) }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(Modifier.fillMaxSize().background(Dojo.bg)) {
         LogHeader("History", onBack = null) {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More", tint = Color.White) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More", tint = Dojo.ink) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Export backup…") }, onClick = { menu = false; onExport() })
                     DropdownMenuItem(text = { Text("Import backup…") }, onClick = { menu = false; onImport() })
@@ -113,20 +115,20 @@ fun HistoryScreen(repo: LogRepository, onOpen: (Long) -> Unit, onExport: () -> U
             Text(
                 "No finished workouts yet.\n\nTip: ⋮ → Export backup now and then. Uninstalling the app " +
                     "deletes its data; a backup file brings it back.",
-                fontSize = 16.sp, color = Color.Gray, modifier = Modifier.padding(20.dp),
+                fontSize = 16.sp, color = Dojo.muted, modifier = Modifier.padding(20.dp),
             )
         }
         LazyColumn {
             items(rows, key = { it.id }) { r ->
                 Column(Modifier.fillMaxWidth().clickable { onOpen(r.id) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(r.name, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text(r.name, fontSize = 18.sp, color = Dojo.ink)
                     val mins = r.endedAt?.let { ((it - r.startedAt) / 60_000).toInt() }
                     Text(
                         "${fmt.format(Date(r.startedAt))} · ${mins ?: "?"} min · ${r.exerciseCount} exercises",
-                        fontSize = 13.sp, color = Color.Gray,
+                        fontSize = 13.sp, color = Dojo.muted,
                     )
                 }
-                HorizontalDivider(color = Indigo.copy(alpha = 0.12f))
+                HorizontalDivider(color = Dojo.line)
             }
         }
     }

@@ -6,6 +6,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.isSystemInDarkTheme
+import app.tempotimer.model.ThemeMode
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -148,8 +151,13 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            TempoTheme {
-                var settings by remember { mutableStateOf(store.load()) }
+            var settings by remember { mutableStateOf(store.load()) }
+            val darkTheme = when (settings.theme) {
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+            TempoTheme(mode = settings.theme) {
                 var screen by rememberSaveable { mutableStateOf(Screen.EDITOR) }
                 var tab by rememberSaveable { mutableStateOf(AppTab.TIMER) }
                 val scope = rememberCoroutineScope()
@@ -182,6 +190,15 @@ class MainActivity : ComponentActivity() {
                 }
                 val update: (TimerSettings) -> Unit = { settings = it; store.save(it) }
                 val run by TimerEngine.state.collectAsStateWithLifecycle()
+                // Status/navigation bar icons: light on dark screens (and on the coloured run screen).
+                val lightIcons = darkTheme || run.active
+                LaunchedEffect(lightIcons) {
+                    val t = android.graphics.Color.TRANSPARENT
+                    enableEdgeToEdge(
+                        statusBarStyle = if (lightIcons) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t),
+                        navigationBarStyle = if (lightIcons) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t),
+                    )
+                }
 
                 // --- Workout library ---------------------------------------------------
                 var workouts by remember { mutableStateOf(workoutStore.load(settings)) }

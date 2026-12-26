@@ -76,13 +76,13 @@ fun WorkoutsScreen(
     val scope = rememberCoroutineScope()
     var renaming by remember { mutableStateOf<SavedWorkout?>(null) }
 
-    Box(Modifier.fillMaxSize().background(Color.White)) {
+    Box(Modifier.fillMaxSize().background(Dojo.bg)) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader("Saved timers: ${workouts.size}", onBack)
             if (workouts.isEmpty()) {
                 Text(
                     "No saved workouts. Set up a timer and tap + on the main screen to save it.",
-                    fontSize = 16.sp, color = Color.Gray, modifier = Modifier.padding(24.dp),
+                    fontSize = 16.sp, color = Dojo.muted, modifier = Modifier.padding(24.dp),
                 )
             }
             LazyColumn(
@@ -111,7 +111,7 @@ fun WorkoutsScreen(
             }
             Text(
                 "▶ to start  ·  ⋮ to edit, rename, copy, move or delete",
-                fontSize = 13.sp, color = Indigo, fontWeight = FontWeight.Medium,
+                fontSize = 13.sp, color = Dojo.accent, fontWeight = FontWeight.Medium,
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
@@ -148,8 +148,8 @@ private fun WorkoutCard(
     var menu by remember { mutableStateOf(false) }
     Card(
         shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(containerColor = Indigo, contentColor = Color.White),
-        border = if (isOpen) BorderStroke(3.dp, Color(0xFFFFB300)) else null,
+        colors = CardDefaults.cardColors(containerColor = Dojo.card, contentColor = Dojo.ink),
+        border = if (isOpen) BorderStroke(2.dp, Dojo.accent) else null,
         modifier = Modifier.fillMaxWidth().clickable { actions.edit(w) },
     ) {
         Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 14.dp, end = 4.dp)) {
@@ -169,7 +169,7 @@ private fun WorkoutCard(
                         DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menu = false; actions.duplicate(w) })
                         DropdownMenuItem(text = { Text("Move up") }, enabled = canMoveUp, onClick = { menu = false; actions.move(w, -1) })
                         DropdownMenuItem(text = { Text("Move down") }, enabled = canMoveDown, onClick = { menu = false; actions.move(w, +1) })
-                        DropdownMenuItem(text = { Text("Delete", color = Color(0xFFC62828)) }, onClick = { menu = false; onDelete() })
+                        DropdownMenuItem(text = { Text("Delete", color = Dojo.danger) }, onClick = { menu = false; onDelete() })
                     }
                 }
             }
@@ -177,18 +177,18 @@ private fun WorkoutCard(
             if (w.settings.exercises.isNotEmpty()) {
                 Text(
                     w.settings.exercises.joinToString(", "), fontSize = 14.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, color = Color.White.copy(alpha = 0.85f),
+                    overflow = TextOverflow.Ellipsis, color = Dojo.ink.copy(alpha = 0.85f),
                 )
             }
             if (w.note.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     w.note, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(end = 12.dp),
+                    color = Dojo.ink.copy(alpha = 0.75f), modifier = Modifier.padding(end = 12.dp),
                 )
             }
             if (isOpen) {
-                Text("Open in editor", fontSize = 13.sp, color = Color(0xFFFFD54F), fontWeight = FontWeight.Medium)
+                Text("Open in editor", fontSize = 13.sp, color = Dojo.accent, fontWeight = FontWeight.Medium)
             }
         }
     }

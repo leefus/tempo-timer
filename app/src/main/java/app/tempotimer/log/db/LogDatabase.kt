@@ -307,6 +307,10 @@ interface WorkoutDao {
     @Transaction @Query("SELECT * FROM workout WHERE id = :id")
     suspend fun full(id: Long): WorkoutWithExercises?
 
+    /** Finished workouts started at or after [since] (for the weekly summary). */
+    @Transaction @Query("SELECT * FROM workout WHERE status = 'FINISHED' AND startedAt >= :since")
+    fun observeFinishedSince(since: Long): Flow<List<WorkoutWithExercises>>
+
     @Query("SELECT * FROM workout_exercise WHERE workoutId = :workoutId ORDER BY position")
     suspend fun entries(workoutId: Long): List<WorkoutExerciseEntity>
 

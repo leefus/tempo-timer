@@ -86,6 +86,8 @@ import app.tempotimer.model.SequenceBuilder
 import app.tempotimer.model.TimerSettings
 import app.tempotimer.model.formatClock
 import app.tempotimer.model.formatDuration
+import app.tempotimer.model.formatMinSec
+import androidx.compose.material3.ButtonDefaults
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -128,39 +130,41 @@ fun EditorScreen(
     var namingNew by remember { mutableStateOf(false) }
 
     val intervals = remember(settings) { SequenceBuilder.build(settings) }
-    val summary = "${formatClock(SequenceBuilder.totalSeconds(intervals))} • " +
-        "${SequenceBuilder.intervalCount(intervals)} intervals • " +
+    val total = formatClock(SequenceBuilder.totalSeconds(intervals))
+    val detail = "${SequenceBuilder.intervalCount(intervals)} intervals · " +
         if (settings.blocks.isEmpty()) "${settings.sets} ${if (settings.sets == 1) "set" else "sets"}" else "${settings.blocks.size + 1} blocks"
 
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(Modifier.fillMaxSize().background(Dojo.bg)) {
         // Header
         Column(
-            Modifier.fillMaxWidth().background(Indigo).statusBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(Dojo.bg).statusBarsPadding()
+                .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        workoutName ?: "Tempo Timer", color = Color.White, fontSize = 24.sp,
-                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        workoutName ?: "Timer", color = Dojo.ink, style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     if (unsaved && workoutName != null) {
-                        Text("● Unsaved changes", color = Color(0xFFFFD54F), fontSize = 13.sp)
+                        Text("● Unsaved changes", color = Dojo.highlight, fontSize = 13.sp)
                     } else if (workoutName == null) {
-                        Text("Not saved as a workout", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+                        Text("Not saved as a workout", color = Dojo.muted, fontSize = 13.sp)
                     }
                 }
                 IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Filled.Settings, "Sound settings", tint = Color.White, modifier = Modifier.size(30.dp))
+                    Icon(Icons.Filled.Settings, "Settings", tint = Dojo.ink, modifier = Modifier.size(28.dp))
                 }
             }
-            Text(
-                summary, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-            )
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 2.dp)) {
+                Text(total, style = Digits, fontSize = 64.sp, color = Dojo.ink, lineHeight = 64.sp)
+                Spacer(Modifier.width(12.dp))
+                Text(detail, color = Dojo.muted, fontSize = 16.sp, modifier = Modifier.padding(bottom = 10.dp))
+            }
         }
+        HorizontalDivider(color = Dojo.line)
 
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             for (field in Field.entries) {
                 if (field == Field.COOL_DOWN) {
                     BlocksSection(
@@ -194,14 +198,14 @@ fun EditorScreen(
 
         // Bottom bar: [workouts] [START] [save]
         Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(64.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).height(60.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SquareButton(Icons.AutoMirrored.Filled.List, "Workouts", onOpenWorkouts)
-            Button(onClick = onStart, shape = RoundedCornerShape(8.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
-                Icon(Icons.Filled.PlayArrow, null, Modifier.size(36.dp))
+            Button(onClick = onStart, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Icon(Icons.Filled.PlayArrow, null, Modifier.size(32.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("START", fontSize = 24.sp, letterSpacing = 4.sp)
+                Text("Start", fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 28.sp)
             }
             Box {
                 SquareButton(Icons.Filled.Add, "Save workout") { saveMenu = true }
@@ -267,26 +271,20 @@ fun EditorScreen(
 
 @Composable
 private fun SettingRow(field: Field, value: Int, onStep: (Int) -> Unit, onEdit: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(field.icon(), null, tint = Indigo, modifier = Modifier.size(48.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+    Column {
+        Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(field.icon(), null, tint = Dojo.muted, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(14.dp))
+            Text(field.label, fontSize = 18.sp, color = Dojo.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            RepeatButton(Icons.Filled.Remove, "Decrease ${field.label}") { onStep(-1) }
             Text(
-                field.label, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                if (field.isDuration) formatMinSec(value) else value.toString(),
+                style = Digits, fontSize = 28.sp, textAlign = TextAlign.Center, color = Dojo.ink, maxLines = 1,
+                modifier = Modifier.width(84.dp).clickable(onClick = onEdit).padding(vertical = 8.dp),
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RepeatButton(Icons.Filled.Remove, "Decrease ${field.label}") { onStep(-1) }
-                Text(
-                    if (field.isDuration) formatDuration(value) else value.toString(),
-                    fontSize = 22.sp, textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f).clickable(onClick = onEdit).padding(vertical = 8.dp),
-                )
-                RepeatButton(Icons.Filled.Add, "Increase ${field.label}") { onStep(+1) }
-            }
-            HorizontalDivider(color = Indigo, thickness = 1.dp)
+            RepeatButton(Icons.Filled.Add, "Increase ${field.label}") { onStep(+1) }
         }
+        HorizontalDivider(color = Dojo.line)
     }
 }
 
@@ -295,7 +293,7 @@ private fun SettingRow(field: Field, value: Int, onStep: (Int) -> Unit, onEdit: 
 private fun RepeatButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     val action by rememberUpdatedState(onClick)
     Box(
-        Modifier.size(48.dp).clip(CircleShape).background(Indigo).pointerInput(Unit) {
+        Modifier.size(44.dp).clip(CircleShape).background(Dojo.raised).pointerInput(Unit) {
             detectTapGestures(onPress = {
                 coroutineScope {
                     val repeater = launch {
@@ -315,7 +313,7 @@ private fun RepeatButton(icon: ImageVector, description: String, onClick: () -> 
         },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, tint = Color.White, modifier = Modifier.size(32.dp))
+        Icon(icon, description, tint = Dojo.ink, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -323,19 +321,20 @@ private fun RepeatButton(icon: ImageVector, description: String, onClick: () -> 
 @Composable
 private fun SquareButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     Button(
-        onClick = onClick, shape = RoundedCornerShape(8.dp),
-        contentPadding = PaddingValues(0.dp), modifier = Modifier.size(64.dp),
-    ) { Icon(icon, description, Modifier.size(36.dp)) }
+        onClick = onClick, shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Dojo.raised, contentColor = Dojo.ink),
+        contentPadding = PaddingValues(0.dp), modifier = Modifier.size(60.dp),
+    ) { Icon(icon, description, Modifier.size(30.dp)) }
 }
 
 /** "Work by: Time | Reps" toggle. */
 @Composable
 private fun WorkModeRow(mode: WorkMode, onSelect: (WorkMode) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 60.dp, top = 8.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth().padding(start = 38.dp, top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Work by", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text("Work by", fontSize = 16.sp, color = Dojo.ink)
         Spacer(Modifier.width(12.dp))
         SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
             listOf(WorkMode.TIME to "Time", WorkMode.REPS to "Reps + tempo").forEachIndexed { i, (m, label) ->
@@ -357,19 +356,19 @@ private fun TempoRow(settings: TimerSettings, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Speed, null, tint = Indigo, modifier = Modifier.size(48.dp))
-        Spacer(Modifier.width(12.dp))
+        Icon(Icons.Filled.Speed, null, tint = Dojo.muted, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("Tempo  ${t.notation}", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text("Tempo  ${t.notation}", fontSize = 18.sp, color = Dojo.ink)
             Text(
                 "↓${t.down} ‖${t.bottom} ↑${if (t.explosive) "X" else t.up} ‖${t.top} · ${t.total}s/rep · " +
                     "starts ${settings.startWith.label.lowercase()}",
-                fontSize = 14.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = 14.sp, color = Dojo.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(6.dp))
-            HorizontalDivider(color = Indigo, thickness = 1.dp)
+            HorizontalDivider(color = Dojo.line)
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Indigo)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Dojo.accent)
     }
 }
 
@@ -380,19 +379,19 @@ private fun ExercisesRow(exercises: List<String>, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.AutoMirrored.Filled.List, null, tint = Indigo, modifier = Modifier.size(48.dp))
-        Spacer(Modifier.width(12.dp))
+        Icon(Icons.AutoMirrored.Filled.List, null, tint = Dojo.muted, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("Exercises", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text("Exercises", fontSize = 18.sp, color = Dojo.ink)
             Text(
                 if (exercises.isEmpty()) "None. Tap to add (e.g. Push-ups, Squats…)"
                 else "${exercises.size}: " + exercises.joinToString(", "),
-                fontSize = 15.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = 15.sp, color = Dojo.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(6.dp))
-            HorizontalDivider(color = Indigo, thickness = 1.dp)
+            HorizontalDivider(color = Dojo.line)
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Indigo)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Dojo.accent)
     }
 }
 
@@ -446,30 +445,30 @@ private fun BlocksSection(
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.ViewAgenda, null, tint = Indigo, modifier = Modifier.size(48.dp))
-            Spacer(Modifier.width(12.dp))
+            Icon(Icons.Filled.ViewAgenda, null, tint = Dojo.muted, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("More blocks", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text("More blocks", fontSize = 18.sp, color = Dojo.ink)
                 Text(
                     if (blocks.isEmpty()) "Play other intervals after these, e.g. 5 × 3:00 / 1:00"
                     else "Played in order after the main block, before Cool down",
-                    fontSize = 14.sp, color = Color.Gray,
+                    fontSize = 14.sp, color = Dojo.muted,
                 )
             }
         }
         blocks.forEachIndexed { i, b ->
             Row(
-                Modifier.fillMaxWidth().padding(start = 60.dp, top = 6.dp)
-                    .background(Indigo.copy(alpha = 0.06f), RoundedCornerShape(8.dp))
+                Modifier.fillMaxWidth().padding(start = 38.dp, top = 6.dp)
+                    .background(Dojo.raised, RoundedCornerShape(8.dp))
                     .clickable { onEdit(i) }.padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                     Text("${i + 2}. ${b.name.ifBlank { "Block ${i + 2}" }}", fontSize = 17.sp, fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        color = Dojo.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         b.summary + if (b.restBefore > 0) " · rest ${formatDuration(b.restBefore)} before" else "",
-                        fontSize = 14.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontSize = 14.sp, color = Dojo.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 IconButton(onClick = { onMove(i, -1) }, enabled = i > 0) { Icon(Icons.Filled.KeyboardArrowUp, "Move ${b.name} up") }
@@ -477,11 +476,11 @@ private fun BlocksSection(
             }
         }
         if (blocks.size < MAX_BLOCKS) {
-            TextButton(onClick = onAdd, modifier = Modifier.padding(start = 52.dp)) {
+            TextButton(onClick = onAdd, modifier = Modifier.padding(start = 30.dp)) {
                 Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text("Add block", fontSize = 16.sp)
             }
         }
-        HorizontalDivider(color = Indigo, thickness = 1.dp, modifier = Modifier.padding(start = 60.dp))
+        HorizontalDivider(color = Dojo.line)
     }
 }
 
@@ -511,9 +510,9 @@ private fun BlockDialog(initial: Block, isNew: Boolean, onDismiss: () -> Unit, o
                         IconButton(onClick = { block = block.with(f, block[f] + 1) }) { Icon(Icons.Filled.Add, "Increase ${f.label}") }
                     }
                 }
-                Text(block.summary, color = Color.Gray, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                Text(block.summary, color = Dojo.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
                 if (!isNew) {
-                    TextButton(onClick = onDelete) { Text("Delete block", color = Color(0xFFC62828)) }
+                    TextButton(onClick = onDelete) { Text("Delete block", color = Dojo.danger) }
                 }
             }
         },

@@ -74,17 +74,17 @@ fun TempoScreen(
 
     fun setTempo(t: Tempo) = onChange(current.copy(tempo = t.sanitized()))
 
-    Column(Modifier.fillMaxSize().background(Color.White).imePadding()) {
+    Column(Modifier.fillMaxSize().background(Dojo.bg).imePadding()) {
         ScreenHeader("Tempo", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
             // Big readout
             Text(
-                tempo.notation, fontSize = 48.sp, fontWeight = FontWeight.Light, color = Indigo,
+                tempo.notation, style = Digits, fontSize = 56.sp, color = Dojo.accent,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
             Text(
                 "${tempo.total} s per rep · ${settings.reps} reps = ${settings.reps * tempo.total} s per set",
-                fontSize = 15.sp, color = Color.Gray, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                fontSize = 15.sp, color = Dojo.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
 
@@ -99,7 +99,7 @@ fun TempoScreen(
 
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Each rep starts with", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text("Each rep starts with", fontSize = 16.sp, color = Dojo.ink)
                 Spacer(Modifier.width(12.dp))
                 SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
                     StartWith.entries.forEachIndexed { i, sw ->
@@ -113,21 +113,21 @@ fun TempoScreen(
             }
             Text(
                 "Lowering first: squat, bench press, push-up. Lifting first: curl, pull-up, deadlift.",
-                fontSize = 13.sp, color = Color.Gray, modifier = Modifier.padding(top = 4.dp),
+                fontSize = 13.sp, color = Dojo.muted, modifier = Modifier.padding(top = 4.dp),
             )
 
-            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Indigo.copy(alpha = 0.3f))
-            Text("Common tempos", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
+            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Dojo.line)
+            Text("Common tempos", fontSize = 20.sp, color = Dojo.ink)
             Text(
                 "Examples often seen in training programs, written lowering-first. Not prescriptions.",
-                fontSize = 13.sp, color = Color.Gray,
+                fontSize = 13.sp, color = Dojo.muted,
             )
             PRESET_TEMPOS.forEach { TempoChoice(it, selected = it.tempo == tempo, onPick = { setTempo(it.tempo) }) }
 
-            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Indigo.copy(alpha = 0.3f))
-            Text("My tempos", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
+            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Dojo.line)
+            Text("My tempos", fontSize = 20.sp, color = Dojo.ink)
             if (settings.customTempos.isEmpty()) {
-                Text("Set the numbers above, then save them here.", fontSize = 13.sp, color = Color.Gray)
+                Text("Set the numbers above, then save them here.", fontSize = 13.sp, color = Dojo.muted)
             }
             settings.customTempos.forEachIndexed { i, named ->
                 TempoChoice(
@@ -181,9 +181,9 @@ private fun PartRow(
     onValue: (Int) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(part.arrow, fontSize = 28.sp, color = Indigo, modifier = Modifier.width(40.dp), textAlign = TextAlign.Center)
+        Text(part.arrow, fontSize = 28.sp, color = Dojo.accent, modifier = Modifier.width(40.dp), textAlign = TextAlign.Center)
         Column(Modifier.weight(1f)) {
-            Text(description, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(description, fontSize = 16.sp, color = Dojo.ink)
             if (onExplosive != null) {
                 FilterChip(
                     selected = explosive, onClick = { onExplosive(!explosive) },
@@ -195,7 +195,7 @@ private fun PartRow(
         StepButton(Icons.Filled.Remove, "Less", enabled = !disabled && value > 0) { onValue(value - 1) }
         Text(
             if (explosive) "X" else "$value s", fontSize = 22.sp, textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(64.dp),
+            color = Dojo.ink, modifier = Modifier.width(64.dp),
         )
         StepButton(Icons.Filled.Add, "More", enabled = !disabled && value < Tempo.MAX_PART) { onValue(value + 1) }
     }
@@ -205,9 +205,9 @@ private fun PartRow(
 private fun StepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     FilledIconButton(
         onClick = onClick, enabled = enabled, shape = CircleShape,
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Indigo),
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Dojo.accent),
         modifier = Modifier.size(44.dp),
-    ) { Icon(icon, label, tint = Color.White) }
+    ) { Icon(icon, label, tint = Dojo.onAccent) }
 }
 
 @Composable
@@ -218,16 +218,16 @@ private fun TempoChoice(named: NamedTempo, selected: Boolean, onPick: () -> Unit
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            named.tempo.notation, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = Indigo,
+            named.tempo.notation, fontSize = 22.sp, style = Digits, color = Dojo.accent,
             modifier = Modifier.width(88.dp),
         )
         Column(Modifier.weight(1f)) {
-            Text(named.name, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
-            Text("${named.tempo.total} s per rep", fontSize = 13.sp, color = Color.Gray)
+            Text(named.name, fontSize = 16.sp, color = Dojo.ink)
+            Text("${named.tempo.total} s per rep", fontSize = 13.sp, color = Dojo.muted)
         }
-        if (selected) Icon(Icons.Filled.Check, "Selected", tint = Indigo)
+        if (selected) Icon(Icons.Filled.Check, "Selected", tint = Dojo.accent)
         if (onDelete != null) {
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete ${named.name}", tint = Color(0xFFC62828)) }
+            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete ${named.name}", tint = Dojo.danger) }
         }
     }
 }

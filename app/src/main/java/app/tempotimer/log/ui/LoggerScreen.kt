@@ -81,12 +81,12 @@ import app.tempotimer.log.model.SetType
 import app.tempotimer.log.model.Units
 import app.tempotimer.log.model.Volume
 import app.tempotimer.log.model.formatSet
-import app.tempotimer.ui.Indigo
+import app.tempotimer.ui.Dojo
+import app.tempotimer.ui.Digits
+import app.tempotimer.ui.GroupColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val GroupColors = listOf(Color(0xFFFF8F00), Color(0xFF00897B), Color(0xFF8E24AA), Color(0xFFD81B60), Color(0xFF3949AB))
-private val Done = Color(0xFF2E7D32)
 
 /**
  * The live workout log. [onMinimise] keeps it running in the background (mini bar);
@@ -134,26 +134,27 @@ fun LoggerScreen(
         RestRules.restAfterTick(me, all)?.let(RestTimer::start)
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF4F6FB)).imePadding()) {
+    Column(Modifier.fillMaxSize().background(Dojo.bg).imePadding()) {
         // Header: minimise · name · clock · Finish
         Row(
-            Modifier.fillMaxWidth().background(Indigo).statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().background(Dojo.bg).statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onMinimise) { Icon(Icons.Filled.KeyboardArrowDown, "Minimise", tint = Color.White) }
+            IconButton(onClick = onMinimise) { Icon(Icons.Filled.KeyboardArrowDown, "Minimise", tint = Dojo.ink) }
             Column(Modifier.weight(1f).clickable { renaming = true }) {
-                Text(w.workout.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(clock((now - w.workout.startedAt) / 1000), color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
+                Text(w.workout.name, color = Dojo.ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(clock((now - w.workout.startedAt) / 1000), color = Dojo.muted, style = Digits, fontSize = 16.sp)
             }
             Button(
                 onClick = { confirmFinish = true },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFC107), contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = Dojo.highlight, contentColor = Dojo.onHighlight),
+                modifier = Modifier.padding(end = 8.dp),
             ) { Text("Finish", fontWeight = FontWeight.Bold) }
         }
         TotalsStrip(entries)
 
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (w.workout.note.isNotBlank()) item { Text(w.workout.note, fontSize = 14.sp, color = Color.Gray) }
+            if (w.workout.note.isNotBlank()) item { Text(w.workout.note, fontSize = 14.sp, color = Dojo.muted) }
             items(entries, key = { it.entry.id }) { e ->
                 val groupIndex = e.entry.groupId?.let { g -> entries.mapNotNull { it.entry.groupId }.distinct().indexOf(g) }
                 val groupSize = e.entry.groupId?.let { g -> entries.count { it.entry.groupId == g } } ?: 0
@@ -183,7 +184,7 @@ fun LoggerScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onAddExercises, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Add exercises", fontSize = 17.sp) }
                     OutlinedButton(onClick = { confirmCancel = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                        Text("Cancel workout", color = Color(0xFFC62828))
+                        Text("Cancel workout", color = Dojo.danger)
                     }
                     Spacer(Modifier.height(72.dp))
                 }
@@ -241,7 +242,7 @@ fun LoggerScreen(
                 TextButton(onClick = {
                     confirmCancel = false; RestTimer.stop()
                     scope.launch { repo.cancel(workoutId); onFinished(false) }
-                }) { Text("Discard workout", color = Color(0xFFC62828)) }
+                }) { Text("Discard workout", color = Dojo.danger) }
             },
             dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text("Keep going") } },
         )
@@ -256,7 +257,7 @@ private fun TotalsStrip(entries: List<WorkoutExerciseWithSets>) {
         vol += Volume.of(e.exercise.measure, st); reps += Volume.reps(st); sets += Volume.setCount(st)
     }
     Row(
-        Modifier.fillMaxWidth().background(Color(0xFFFFF3CD)).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().background(Dojo.card).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         Stat("Volume", "${Math.round(Units.kgToLb(vol))} lb"); Stat("Reps", "$reps"); Stat("Sets", "$sets")
@@ -265,7 +266,7 @@ private fun TotalsStrip(entries: List<WorkoutExerciseWithSets>) {
 
 @Composable
 private fun Stat(label: String, value: String) {
-    Text(buildString { append(label); append(": "); append(value) }, fontSize = 15.sp, color = Color(0xFF5D4037), fontWeight = FontWeight.Medium)
+    Text(buildString { append(label); append(": "); append(value) }, fontSize = 15.sp, color = Dojo.ink, fontWeight = FontWeight.Medium)
 }
 
 @Composable
@@ -298,23 +299,23 @@ private fun ExerciseCard(
     var editingNote by remember { mutableStateOf(false) }
     val m = e.exercise.measure
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(Color.White, RoundedCornerShape(14.dp))
-            .border(1.dp, Indigo.copy(alpha = 0.12f), RoundedCornerShape(14.dp)),
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(Dojo.card, RoundedCornerShape(14.dp))
+            .border(1.dp, Dojo.line, RoundedCornerShape(14.dp)),
     ) {
         if (groupColor != null) Box(Modifier.width(6.dp).fillMaxHeight().background(groupColor, RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp)))
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    if (groupLabel != null) Text(groupLabel, fontSize = 12.sp, color = groupColor ?: Indigo, fontWeight = FontWeight.Bold)
-                    Text(e.exercise.name, fontSize = 18.sp, color = Indigo, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (groupLabel != null) Text(groupLabel, fontSize = 12.sp, color = groupColor ?: Dojo.accent, fontWeight = FontWeight.Bold)
+                    Text(e.exercise.name, fontSize = 18.sp, color = Dojo.ink, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val info = listOfNotNull(
                         e.entry.section, e.entry.tempo?.let { "tempo $it" },
                         e.sets.firstNotNullOfOrNull { it.targetRpe }?.let { "RPE ${fmt(it)}" },
                         restLabel(e.entry.restSec ?: e.exercise.restSec),
                     ).joinToString(" · ")
-                    if (info.isNotBlank()) Text(info, fontSize = 13.sp, color = Color.Gray)
+                    if (info.isNotBlank()) Text(info, fontSize = 13.sp, color = Dojo.muted)
                     if (m == Measure.TIME && onRunTimed != null && timerName != null) {
-                        Text("▶ runs \"$timerName\"", fontSize = 13.sp, color = Indigo)
+                        Text("▶ runs \"$timerName\"", fontSize = 13.sp, color = Dojo.accent)
                     }
                 }
                 Box {
@@ -331,7 +332,7 @@ private fun ExerciseCard(
                         DropdownMenuItem(text = { Text("Move down") }, enabled = !isLast, onClick = { menu = false; onMove(+1) })
                         DropdownMenuItem(text = { Text("Superset with next") }, enabled = !isLast, onClick = { menu = false; onGroup() })
                         if (e.entry.groupId != null) DropdownMenuItem(text = { Text("Remove from superset") }, onClick = { menu = false; onUngroup() })
-                        DropdownMenuItem(text = { Text("Remove exercise", color = Color(0xFFC62828)) }, onClick = { menu = false; onRemove() })
+                        DropdownMenuItem(text = { Text("Remove exercise", color = Dojo.danger) }, onClick = { menu = false; onRemove() })
                     }
                     DropdownMenu(expanded = timerMenu, onDismissRequest = { timerMenu = false }) {
                         DropdownMenuItem(text = { Text("Simple countdown (the set's time)") }, onClick = { timerMenu = false; onLinkTimer(null) })
@@ -346,7 +347,7 @@ private fun ExerciseCard(
                 }
             }
             listOfNotNull(e.entry.planNote, e.entry.note.ifBlank { null }).forEach {
-                Text(it, fontSize = 13.sp, color = Color(0xFF6D4C41), modifier = Modifier.padding(bottom = 4.dp))
+                Text(it, fontSize = 13.sp, color = Dojo.highlight, modifier = Modifier.padding(bottom = 4.dp))
             }
             SetHeader(m)
             var normalNo = 0
@@ -386,10 +387,10 @@ private fun columns(m: Measure): Pair<String?, String> = when (m) {
 private fun SetHeader(m: Measure) {
     val (a, b) = columns(m)
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Set", Modifier.width(36.dp), fontSize = 13.sp, color = Color.Gray)
-        Text("Previous", Modifier.weight(1f), fontSize = 13.sp, color = Color.Gray, textAlign = TextAlign.Center)
-        Text(a ?: "", Modifier.width(72.dp), fontSize = 13.sp, color = Color.Gray, textAlign = TextAlign.Center)
-        Text(b, Modifier.width(72.dp), fontSize = 13.sp, color = Color.Gray, textAlign = TextAlign.Center)
+        Text("Set", Modifier.width(36.dp), fontSize = 13.sp, color = Dojo.muted)
+        Text("Previous", Modifier.weight(1f), fontSize = 13.sp, color = Dojo.muted, textAlign = TextAlign.Center)
+        Text(a ?: "", Modifier.width(72.dp), fontSize = 13.sp, color = Dojo.muted, textAlign = TextAlign.Center)
+        Text(b, Modifier.width(72.dp), fontSize = 13.sp, color = Dojo.muted, textAlign = TextAlign.Center)
         Spacer(Modifier.width(48.dp))
     }
 }
@@ -420,7 +421,7 @@ private fun SetRow(
             },
         )
     }
-    val bg = if (s.completed) Done.copy(alpha = 0.12f) else Color.Transparent
+    val bg = if (s.completed) Dojo.doneRow else Color.Transparent
     Row(
         Modifier.fillMaxWidth().background(bg, RoundedCornerShape(8.dp)).padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -428,14 +429,14 @@ private fun SetRow(
         Box(Modifier.width(36.dp)) {
             Text(
                 label, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                color = when (s.type) { SetType.WARMUP -> Color(0xFFF57C00); SetType.FAILURE -> Color(0xFFC62828); SetType.DROP -> Color(0xFF6A1B9A); else -> Indigo },
+                color = when (s.type) { SetType.WARMUP -> Dojo.warmup; SetType.FAILURE -> Dojo.danger; SetType.DROP -> Dojo.drop; else -> Dojo.ink },
                 modifier = Modifier.clickable { typeMenu = true }.padding(6.dp),
             )
             DropdownMenu(expanded = typeMenu, onDismissRequest = { typeMenu = false }) {
                 SetType.entries.forEach { t ->
                     DropdownMenuItem(text = { Text(t.label) }, onClick = { typeMenu = false; onUpdate(s.copy(type = t)) })
                 }
-                DropdownMenuItem(text = { Text("Delete set", color = Color(0xFFC62828)) }, onClick = { typeMenu = false; onDelete() })
+                DropdownMenuItem(text = { Text("Delete set", color = Dojo.danger) }, onClick = { typeMenu = false; onDelete() })
             }
         }
         Text(
@@ -447,7 +448,7 @@ private fun SetRow(
                 b = when (measure) { Measure.TIME -> p.timeSec?.toString().orEmpty(); else -> p.reps?.toString().orEmpty() }
                 onUpdate(s.copy(weightKg = p.weightKg, reps = p.reps, timeSec = p.timeSec, distanceM = p.distanceM))
             },
-            fontSize = 14.sp, color = Color.Gray, textAlign = TextAlign.Center, maxLines = 1,
+            fontSize = 14.sp, color = Dojo.muted, textAlign = TextAlign.Center, maxLines = 1,
         )
         if (measure != Measure.TIME) {
             NumberBox(a, "", Modifier.width(72.dp)) { v -> a = v; onUpdate(s.copy(weightKg = Units.parseLbToKg(v))) }
@@ -473,10 +474,10 @@ private fun SetRow(
         }
         IconButton(onClick = onTick, modifier = Modifier.size(48.dp)) {
             Box(
-                Modifier.size(34.dp).background(if (s.completed) Done else Color.Transparent, RoundedCornerShape(8.dp))
-                    .border(1.5.dp, if (s.completed) Done else Color.Gray, RoundedCornerShape(8.dp)),
+                Modifier.size(34.dp).background(if (s.completed) Dojo.done else Color.Transparent, RoundedCornerShape(8.dp))
+                    .border(1.5.dp, if (s.completed) Dojo.done else Dojo.muted, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Check, if (s.completed) "Done" else "Mark done", tint = if (s.completed) Color.White else Color.Gray) }
+            ) { Icon(Icons.Filled.Check, if (s.completed) "Done" else "Mark done", tint = if (s.completed) Dojo.onDone else Dojo.muted) }
         }
     }
 }
@@ -484,14 +485,14 @@ private fun SetRow(
 @Composable
 private fun NumberBox(value: String, hint: String, modifier: Modifier, onChange: (String) -> Unit) {
     Box(
-        modifier.padding(horizontal = 4.dp).height(40.dp).background(Color.White, RoundedCornerShape(8.dp))
-            .border(1.dp, Color(0xFFBDBDBD), RoundedCornerShape(8.dp)),
+        modifier.padding(horizontal = 4.dp).height(40.dp).background(Dojo.raised, RoundedCornerShape(8.dp))
+            .border(1.dp, Dojo.line, RoundedCornerShape(8.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        if (value.isEmpty() && hint.isNotEmpty()) Text(hint, color = Color(0xFFBDBDBD), fontSize = 16.sp)
+        if (value.isEmpty() && hint.isNotEmpty()) Text(hint, color = Dojo.muted, fontSize = 16.sp)
         BasicTextField(
             value = value, onValueChange = { onChange(it.filter { c -> c.isDigit() || c == '.' || c == ',' || c == ':' }.take(7)) },
-            singleLine = true, textStyle = TextStyle(fontSize = 17.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface),
+            singleLine = true, textStyle = TextStyle(fontSize = 17.sp, textAlign = TextAlign.Center, color = Dojo.ink),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -501,13 +502,13 @@ private fun NumberBox(value: String, hint: String, modifier: Modifier, onChange:
 @Composable
 private fun RestBar(remaining: Int, total: Int) {
     Row(
-        Modifier.fillMaxWidth().background(Indigo).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().background(Dojo.accent).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Rest  ${clock(remaining.toLong())}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        TextButton(onClick = { RestTimer.adjust(-15) }) { Text("−15", color = Color.White, fontSize = 17.sp) }
-        TextButton(onClick = { RestTimer.adjust(15) }) { Text("+15", color = Color.White, fontSize = 17.sp) }
-        TextButton(onClick = RestTimer::stop) { Text("Skip", color = Color(0xFFFFC107), fontSize = 17.sp) }
+        Text("Rest  ${clock(remaining.toLong())}", color = Dojo.onAccent, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        TextButton(onClick = { RestTimer.adjust(-15) }) { Text("−15", color = Dojo.onAccent, fontSize = 17.sp) }
+        TextButton(onClick = { RestTimer.adjust(15) }) { Text("+15", color = Dojo.onAccent, fontSize = 17.sp) }
+        TextButton(onClick = RestTimer::stop) { Text("Skip", color = Dojo.onAccent, fontWeight = FontWeight.Bold, fontSize = 17.sp) }
     }
 }
 

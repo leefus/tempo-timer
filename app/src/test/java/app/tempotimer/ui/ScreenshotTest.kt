@@ -53,6 +53,9 @@ class ScreenshotTest {
     )
 
     @Test fun editor() = shoot("1_editor") { EditorScreen(withExercises, {}, {}, {}, {}, {}) }
+    @Test fun editorLight() = shoot("28_editor_light") {
+        TempoTheme(app.tempotimer.model.ThemeMode.LIGHT) { EditorScreen(withExercises, {}, {}, {}, {}, {}) }
+    }
     @Test fun settings() = shoot("6_settings") { SettingsScreen(withExercises, {}, {}, {}, {}, {}, {}) }
     @Test fun exercises() = shoot("7_exercises") { ExercisesScreen(withExercises.copy(cycles = 6), {}, {}) }
     @Test fun exerciseWork() = shoot("8_exercise_work") { Run(exState(5, 6)) }

@@ -63,7 +63,9 @@ import androidx.compose.ui.unit.sp
 import app.tempotimer.log.data.LogRepository
 import app.tempotimer.log.db.ExerciseEntity
 import app.tempotimer.log.model.Measure
-import app.tempotimer.ui.Indigo
+import app.tempotimer.ui.Dojo
+import app.tempotimer.ui.Digits
+import app.tempotimer.ui.GroupColors
 import kotlinx.coroutines.launch
 
 /** The 17 muscle names used by the dataset, in a sensible order. */
@@ -74,20 +76,20 @@ val MUSCLES = listOf(
 
 fun String.cap() = replaceFirstChar { it.uppercase() }
 
-/** Indigo title bar used by the logger screens. */
+/** Title bar used by the logger screens. */
 @Composable
 fun LogHeader(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().background(Indigo).statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().background(Dojo.bg).statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Dojo.ink) }
         } else {
             Spacer(Modifier.width(16.dp))
         }
         Text(
-            title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium,
+            title, color = Dojo.ink, style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
         actions()
@@ -120,7 +122,7 @@ fun LibraryScreen(
         .collectAsState(initial = emptyList())
     val equipmentList by remember { dao.equipmentList() }.collectAsState(initial = emptyList())
 
-    Box(Modifier.fillMaxSize().background(Color.White)) {
+    Box(Modifier.fillMaxSize().background(Dojo.bg)) {
         Column(Modifier.fillMaxSize()) {
             LogHeader(if (onPick != null && picked.isNotEmpty()) "$title (${picked.size})" else title, onBack)
             OutlinedTextField(
@@ -134,7 +136,7 @@ fun LibraryScreen(
             ChipRow(listOf("") + MUSCLES, muscle, label = { if (it.isEmpty()) "All muscles" else it.cap() }) { muscle = it }
             ChipRow(listOf("") + equipmentList, equipment, label = { if (it.isEmpty()) "Any equipment" else it.cap() }) { equipment = it }
             Text(
-                "${results.size} exercises", fontSize = 13.sp, color = Color.Gray,
+                "${results.size} exercises", fontSize = 13.sp, color = Dojo.muted,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 96.dp)) {
@@ -143,7 +145,7 @@ fun LibraryScreen(
                     ExerciseRow(e, selected) {
                         if (onPick != null) { if (selected) picked.remove(e.id) else picked.add(e.id) } else onOpen(e.id)
                     }
-                    HorizontalDivider(color = Indigo.copy(alpha = 0.12f))
+                    HorizontalDivider(color = Dojo.line)
                 }
             }
         }
@@ -154,7 +156,7 @@ fun LibraryScreen(
             ) { Text("Add ${picked.size} exercise${if (picked.size == 1) "" else "s"}", fontSize = 18.sp) }
         } else {
             FloatingActionButton(
-                onClick = { creating = true }, containerColor = Indigo, contentColor = Color.White,
+                onClick = { creating = true }, containerColor = Dojo.accent, contentColor = Dojo.onAccent,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             ) { Icon(Icons.Filled.Add, "New custom exercise") }
         }
@@ -190,25 +192,25 @@ private fun ChipRow(options: List<String>, selected: String, label: (String) -> 
 private fun ExerciseRow(e: ExerciseEntity, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick)
-            .background(if (selected) Indigo.copy(alpha = 0.08f) else Color.Transparent)
+            .background(if (selected) Dojo.raised else Color.Transparent)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(e.name, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(e.name, fontSize = 17.sp, color = Dojo.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOf(e.equipment.cap(), e.primaryMuscles.split(",").firstOrNull().orEmpty().cap(), e.measure.label)
                     .filter { it.isNotBlank() }.joinToString(" · "),
-                fontSize = 13.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = 13.sp, color = Dojo.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         if (e.custom) {
             Text(
-                "Custom", fontSize = 11.sp, color = Indigo,
-                modifier = Modifier.background(Indigo.copy(alpha = 0.1f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                "Custom", fontSize = 11.sp, color = Dojo.accent,
+                modifier = Modifier.background(Dojo.raised, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
-        if (selected) Icon(Icons.Filled.Check, "Selected", tint = Indigo, modifier = Modifier.padding(start = 8.dp))
+        if (selected) Icon(Icons.Filled.Check, "Selected", tint = Dojo.accent, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -266,7 +268,7 @@ fun ExerciseDetailScreen(repo: LogRepository, exerciseId: Long, onBack: () -> Un
     val flow = remember(exerciseId) { repo.db.exercises().observe(exerciseId) }
     val e by flow.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(Modifier.fillMaxSize().background(Dojo.bg)) {
         LogHeader(e?.name ?: "", onBack)
         val ex = e ?: return@Column
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -277,20 +279,20 @@ fun ExerciseDetailScreen(repo: LogRepository, exerciseId: Long, onBack: () -> Un
             Dropdown("Logged as", Measure.entries, ex.measure, { it.label }, { m -> scope.launch { repo.updateExercise(ex.copy(measure = m)) } })
             Text(
                 "Change this if the set columns don't fit the exercise (e.g. a hold that should be timed).",
-                fontSize = 13.sp, color = Color.Gray,
+                fontSize = 13.sp, color = Dojo.muted,
             )
             if (ex.instructions.isNotBlank()) {
-                Text("How to", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 8.dp))
+                Text("How to", fontSize = 20.sp, color = Dojo.ink, modifier = Modifier.padding(top = 8.dp))
                 ex.instructions.lines().filter { it.isNotBlank() }.forEachIndexed { i, step ->
                     Row {
-                        Text("${i + 1}.", color = Indigo, modifier = Modifier.width(28.dp))
-                        Text(step, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text("${i + 1}.", color = Dojo.muted, modifier = Modifier.width(28.dp))
+                        Text(step, fontSize = 15.sp, color = Dojo.ink)
                     }
                 }
             }
             if (!ex.custom) {
                 Text(
-                    "Exercise data: free-exercise-db (public domain).", fontSize = 12.sp, color = Color.Gray,
+                    "Exercise data: free-exercise-db (public domain).", fontSize = 12.sp, color = Dojo.muted,
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }
@@ -302,7 +304,7 @@ fun ExerciseDetailScreen(repo: LogRepository, exerciseId: Long, onBack: () -> Un
 @Composable
 private fun Fact(label: String, value: String) {
     Row {
-        Text(label, fontSize = 15.sp, color = Color.Gray, modifier = Modifier.width(120.dp))
-        Text(value, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, fontSize = 15.sp, color = Dojo.muted, modifier = Modifier.width(120.dp))
+        Text(value, fontSize = 15.sp, color = Dojo.ink)
     }
 }

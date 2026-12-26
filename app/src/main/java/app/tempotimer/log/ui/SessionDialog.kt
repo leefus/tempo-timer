@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import app.tempotimer.ui.Dojo
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,7 +55,7 @@ fun SessionDialog(initial: SessionPrefs.Session, onDismiss: () -> Unit, onSave: 
                 Text(
                     "Your exercises go in between. 0 min leaves one out. Each has a ▶ button that runs the timer; " +
                         "in its ⋮ menu you can link a saved timer (e.g. a Max Trainer mix of steady and interval blocks).",
-                    fontSize = 13.sp, color = Color.Gray,
+                    fontSize = 13.sp, color = Dojo.muted,
                 )
             }
         },

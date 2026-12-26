@@ -47,6 +47,31 @@ data class SetStats(
     val completed: Boolean,
 )
 
+/** Totals for the "This week" strip: finished workouts, minutes trained, volume (kg), working sets. */
+data class WeekStats(val workouts: Int = 0, val minutes: Int = 0, val volumeKg: Double = 0.0, val sets: Int = 0) {
+    companion object {
+        /** [workouts]: each is (start ms, end ms or null, exercises as measure + sets). */
+        fun of(workouts: List<Triple<Long, Long?, List<Pair<Measure, List<SetStats>>>>>): WeekStats {
+            var minutes = 0L; var vol = 0.0; var sets = 0
+            for ((start, end, exercises) in workouts) {
+                if (end != null && end > start) minutes += (end - start) / 60_000
+                for ((m, st) in exercises) { vol += Volume.of(m, st); sets += Volume.setCount(st) }
+            }
+            return WeekStats(workouts.size, minutes.toInt(), vol, sets)
+        }
+
+        /** Monday 00:00 (local time) of the week containing [now]. Training weeks start on Monday. */
+        fun startOfWeek(now: Long): Long = java.util.Calendar.getInstance().run {
+            timeInMillis = now
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            val back = (get(java.util.Calendar.DAY_OF_WEEK) - java.util.Calendar.MONDAY + 7) % 7
+            add(java.util.Calendar.DAY_OF_MONTH, -back)
+            timeInMillis
+        }
+    }
+}
+
 object Volume {
     /**
      * Volume of completed, non-warm-up sets, in kg:

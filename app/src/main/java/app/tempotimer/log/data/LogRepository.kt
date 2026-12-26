@@ -13,6 +13,10 @@ import app.tempotimer.log.model.Measure
 import app.tempotimer.log.model.WorkoutStatus
 import org.json.JSONArray
 import java.util.Calendar
+import app.tempotimer.log.model.SetStats
+import app.tempotimer.log.model.WeekStats
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /** Every logger action goes through here, so the UI stays thin and the rules are testable. */
 class LogRepository(val db: LogDatabase, private val now: () -> Long = System::currentTimeMillis) {
@@ -28,6 +32,16 @@ class LogRepository(val db: LogDatabase, private val now: () -> Long = System::c
         db.withTransaction { ex.insertAll(items) }
         return items.size
     }
+
+    /** Live totals for the current week (Monday onwards). */
+    fun weekStats(at: Long = now()): Flow<WeekStats> =
+        wo.observeFinishedSince(WeekStats.startOfWeek(at)).map { list ->
+            WeekStats.of(list.map { w ->
+                Triple(w.workout.startedAt, w.workout.endedAt, w.exercises.map { e ->
+                    e.exercise.measure to e.sets.map { SetStats(it.type, it.weightKg, it.reps, it.completed) }
+                })
+            })
+        }
 
     /**
      * Adds library entries that aren't in the database yet (new entries in an app update).

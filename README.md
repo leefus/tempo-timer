@@ -2,14 +2,15 @@
 
 An interval workout timer for Android (Kotlin + Jetpack Compose).
 
-| Editor | Prepare | Work | Rest between sets | Finish |
+| Editor | Work | Workouts | Logger | Light mode |
 |---|---|---|---|---|
-| ![](docs/screenshots/1_editor.png) | ![](docs/screenshots/2_prepare.png) | ![](docs/screenshots/3_work.png) | ![](docs/screenshots/4_rest_between_sets.png) | ![](docs/screenshots/5_finish.png) |
+| ![](docs/screenshots/1_editor.png) | ![](docs/screenshots/8_exercise_work.png) | ![](docs/screenshots/24_workouts_home.png) | ![](docs/screenshots/23_logger.png) | ![](docs/screenshots/28_editor_light.png) |
 
 ## Features
+- "Dojo" look: charcoal with a red accent, Barlow / Barlow Condensed type, big tabular numbers; Light and Follow-phone themes in Settings
 - Prepare / Work / Rest / Cycles / Sets / Rest between sets / Cool down
 - Tap **–/+** or hold to repeat (accelerates); tap a number to type it
-- Colour-coded run screen with upcoming-interval list and `set/sets•cycle/cycles` counter
+- Colour-coded run screen: exercise name, huge countdown, "Up next" list, `Round 3 of 8 · Set 1 of 2` and time left
 - Pause, skip forward/back, **lock** (disables buttons and back gesture)
 - **■ Finish** ends the workout early (asks first; disabled while locked). The Finish screen shows
   how long you trained ("03:12 of 06:04") and where you stopped; ⏮ takes you back there if it
@@ -93,7 +94,7 @@ Exercise data: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), 
 Its images are not included (their copyright status is unclear).
 
 ## Install
-Sideload `dist/TempoTimer-1.16.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.17.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built
@@ -161,3 +162,7 @@ never sign a release with any other key.
 - Certificate SHA-256 (public, safe to share):
   `5A:C8:B0:D9:10:71:CB:85:40:3B:B4:91:BC:C3:42:FA:C9:5B:69:C0:CF:F1:81:4D:51:A0:73:31:3B:92:29:04`
 - `tools/verify_signature.sh` checks an APK against that fingerprint. Run it before sharing an APK.
+
+## Credits
+- Fonts: [Barlow](https://github.com/jpt/barlow) by Jeremy Tribby, SIL Open Font License 1.1 (`docs/licenses/Barlow-OFL.txt`).
+- Exercise data: free-exercise-db (public domain).

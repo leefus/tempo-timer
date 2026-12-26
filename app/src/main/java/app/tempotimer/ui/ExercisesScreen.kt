@@ -77,14 +77,14 @@ fun ExercisesScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.White).imePadding()) {
+    Column(Modifier.fillMaxSize().background(Dojo.bg).imePadding()) {
         ScreenHeader("Exercises", onBack)
 
         Text(
             if (list.isEmpty()) "Add exercises to name your Work intervals. Without a list they just say \"Work\"."
             else "Work interval 1 = exercise 1, 2 = exercise 2, … The list wraps round if there are " +
                 "more cycles than exercises, and starts again each set.",
-            fontSize = 14.sp, color = Color.Gray, modifier = Modifier.padding(16.dp),
+            fontSize = 14.sp, color = Dojo.muted, modifier = Modifier.padding(16.dp),
         )
 
         LazyColumn(Modifier.weight(1f)) {
@@ -93,10 +93,10 @@ fun ExercisesScreen(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${i + 1}.", fontSize = 18.sp, color = Indigo, modifier = Modifier.width(36.dp))
+                    Text("${i + 1}.", fontSize = 18.sp, color = Dojo.muted, modifier = Modifier.width(36.dp))
                     Text(
                         name, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = Dojo.ink,
                         modifier = Modifier.weight(1f).clickable { renaming = i }.padding(vertical = 14.dp),
                     )
                     IconButton(onClick = { update(list.swap(i, i - 1)) }, enabled = i > 0) {
@@ -106,10 +106,10 @@ fun ExercisesScreen(
                         Icon(Icons.Filled.KeyboardArrowDown, "Move down")
                     }
                     IconButton(onClick = { update(list.filterIndexed { j, _ -> j != i }) }) {
-                        Icon(Icons.Filled.Delete, "Delete $name", tint = Color(0xFFC62828))
+                        Icon(Icons.Filled.Delete, "Delete $name", tint = Dojo.danger)
                     }
                 }
-                HorizontalDivider(color = Indigo.copy(alpha = 0.2f))
+                HorizontalDivider(color = Dojo.line)
             }
         }
 
@@ -143,7 +143,7 @@ fun ExercisesScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 IconButton(onClick = ::add, enabled = cleanExerciseName(draft).isNotEmpty()) {
-                    Icon(Icons.Filled.Add, "Add exercise", tint = Indigo)
+                    Icon(Icons.Filled.Add, "Add exercise", tint = Dojo.accent)
                 }
             }
         }
@@ -174,16 +174,16 @@ fun ExercisesScreen(
 private fun List<String>.swap(a: Int, b: Int): List<String> =
     if (b !in indices) this else toMutableList().also { val t = it[a]; it[a] = it[b]; it[b] = t }
 
-/** Indigo title bar with a back arrow, shared by the secondary screens. */
+/** Title bar with a back arrow, shared by the secondary screens. */
 @Composable
 fun ScreenHeader(title: String, onBack: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(Indigo).statusBarsPadding().padding(4.dp),
+        Modifier.fillMaxWidth().background(Dojo.bg).statusBarsPadding().padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Dojo.ink)
         }
-        Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+        Text(title, color = Dojo.ink, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

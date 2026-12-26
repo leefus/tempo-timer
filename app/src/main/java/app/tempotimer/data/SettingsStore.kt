@@ -64,6 +64,7 @@ class SettingsStore(context: Context) {
             Tempo.parse(notation)?.let { NamedTempo(name, it) }
         },
         blocks = BlocksJson.parse(prefs.getString("blocks", null)),
+        theme = enumOr(prefs.getString("theme", null), d.theme),
     ).sanitized()
 
     fun save(s: TimerSettings) {
@@ -91,6 +92,7 @@ class SettingsStore(context: Context) {
             .putString("startWith", s.startWith.name)
             .putString("customTempos", s.customTempos.joinToString("\n") { "${cleanExerciseName(it.name)}\t${it.tempo.notation}" })
             .putString("blocks", BlocksJson.toJson(s.blocks).toString())
+            .putString("theme", s.theme.name)
             .putInt("schemaVersion", SCHEMA_VERSION)
             .apply()
     }

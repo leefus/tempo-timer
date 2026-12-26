@@ -53,6 +53,7 @@ import app.tempotimer.model.RepPart
 import androidx.compose.ui.graphics.lerp
 import app.tempotimer.model.formatDuration
 import app.tempotimer.model.formatClock
+import app.tempotimer.model.formatMinSec
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -105,34 +106,24 @@ fun RunScreen(
     Column(Modifier.fillMaxSize().background(background).systemBarsPadding()) {
         LinearProgressIndicator(
             progress = { state.progress },
-            color = Color.White.copy(alpha = 0.7f),
-            trackColor = Color.Transparent,
+            color = Color.White.copy(alpha = 0.8f),
+            trackColor = Color.White.copy(alpha = 0.15f),
             drawStopIndicator = {},
+            gapSize = 0.dp,
             modifier = Modifier.fillMaxWidth().height(4.dp),
         )
 
-        // Top bar: lock • phase name • play/pause
+        // Top bar: lock · phase · pause · finish
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (state.finished) Box(Modifier.size(56.dp)) else RoundIcon(
                 if (state.locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
                 if (state.locked) "Unlock" else "Lock", enabled = true, onClick = onToggleLock,
             )
-            val title = state.shown?.title ?: state.phase.label
             Text(
-                title,
-                color = Color.White,
-                // Three buttons share the bar now, so long titles step down sooner.
-                fontSize = when {
-                    title.length > 16 -> 26.sp
-                    title.length > 10 -> 30.sp
-                    title.length > 5 -> 44.sp
-                    else -> 60.sp
-                },
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
+                // Phase label only when the big title below is an exercise name (else it would repeat).
+                if (!state.finished && state.shown?.name != null) state.phase.label else "",
+                color = Color.White.copy(alpha = 0.85f), fontFamily = BarlowCondensed, fontWeight = FontWeight.SemiBold,
+                fontSize = 24.sp, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
             )
             if (state.finished) Box(Modifier.size(56.dp)) else RoundIcon(
                 if (state.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
@@ -141,74 +132,88 @@ fun RunScreen(
             if (!state.finished) RoundIcon(Icons.Filled.Stop, "Finish workout", enabled) { confirmFinish = true }
         }
 
-        // Big countdown
-        val big = formatDuration(state.displaySeconds)
+        // What you're doing: the exercise name (or the phase when there is no name)
+        val title = if (state.finished) "Finished" else state.shown?.title ?: state.phase.label
         Text(
-            big,
-            color = Color.White,
-            fontSize = when (big.length) { 1 -> 240.sp; 2 -> 200.sp; else -> 120.sp },
-            fontWeight = FontWeight.Light,
+            title,
+            color = Color.White, fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold,
+            fontSize = when {
+                title.length > 22 -> 30.sp
+                title.length > 14 -> 38.sp
+                else -> 52.sp
+            },
+            lineHeight = 54.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            maxLines = 1,
-            modifier = Modifier.fillMaxWidth()
-                .height(if (state.nextExercise != null || repPos != null) 260.dp else 300.dp)
-                .padding(top = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         )
+
+        // Big countdown
+        // When finished, the big number is the time trained instead of a meaningless 0.
+        val big = if (state.finished) formatClock(((if (state.finishedEarly) state.elapsedAtFinishMs else state.totalMs) / 1000).toInt())
+            else formatDuration(state.displaySeconds)
+        Box(Modifier.fillMaxWidth().weight(1.3f), contentAlignment = Alignment.Center) {
+            Text(
+                big,
+                color = Color.White, style = Digits,
+                fontSize = when (big.length) { 1, 2 -> 260.sp; 4 -> 180.sp; 5 -> 150.sp; else -> 110.sp },
+                lineHeight = 260.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+            )
+        }
         repPos?.let { p ->
             Text(
-                "Rep ${p.rep}/${state.settings.reps}  ·  ${p.part.arrow} ${p.part.label.uppercase()}",
-                color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp),
+                "Rep ${p.rep} of ${state.settings.reps}  ·  ${p.part.arrow} ${p.part.label}",
+                color = Color.White, fontSize = 28.sp, fontFamily = BarlowCondensed, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
         }
         state.nextExercise?.let { next ->
             Text(
-                "Next: $next", color = Color.White, fontSize = 28.sp, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 16.dp),
+                "Next: $next", color = Color.White, fontSize = 26.sp, fontFamily = BarlowCondensed, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
         }
 
-        // Upcoming intervals, current one highlighted at the top
-        LazyColumn(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+        // Up next (the current interval is already shown big above), or the finish summary
+        Column(
+            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.18f))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
             if (state.finished) {
                 if (state.finishedEarly) {
-                    item { ListRow("Finished early", highlighted = true, color = background) }
-                    item {
-                        ListRow(
-                            "${formatClock((state.elapsedAtFinishMs / 1000).toInt())} of ${formatClock((state.totalMs / 1000).toInt())}",
-                            highlighted = false, color = background,
-                        )
-                    }
-                    state.stoppedAt?.let { stop ->
-                        item { ListRow("Stopped at: ${stop.title}", highlighted = false, color = background) }
-                    }
+                    ListRow("Finished early", strong = true)
+                    ListRow("${formatClock((state.elapsedAtFinishMs / 1000).toInt())} of ${formatClock((state.totalMs / 1000).toInt())}")
+                    state.stoppedAt?.let { ListRow("Stopped at: ${it.title}") }
                 } else {
-                    item { ListRow("Finish", highlighted = true, color = background) }
+                    ListRow("Workout complete", strong = true)
+                    ListRow("${state.intervals.count { it.phase == Phase.WORK }} work intervals")
                 }
             } else {
-                // Pauses are hidden; during one, the upcoming interval is highlighted.
-                val upcoming = state.upcomingIndices
-                itemsIndexed(upcoming, key = { _, idx -> idx }) { i, idx ->
-                    val interval = state.intervals[idx]
-                    ListRow(
-                        "${state.numberOf(idx)}. ${interval.title}: " +
-                            if (interval.phase == Phase.WORK && state.settings.usesTempo) {
+                Text("Up next", color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
+                LazyColumn(Modifier.fillMaxWidth()) {
+                    // Pauses are hidden; during one, the upcoming interval is shown big, so skip it here too.
+                    val upcoming = state.upcomingIndices.drop(1)
+                    if (upcoming.isEmpty()) item { ListRow("Finish") }
+                    itemsIndexed(upcoming, key = { _, idx -> idx }) { _, idx ->
+                        val interval = state.intervals[idx]
+                        ListRow(
+                            interval.title,
+                            trailing = if (interval.phase == Phase.WORK && state.settings.usesTempo) {
                                 "${state.settings.reps} × ${state.settings.tempo.notation}"
                             } else {
-                                formatDuration(interval.seconds)
+                                formatMinSec(interval.seconds)
                             },
-                        highlighted = i == 0,
-                        color = background,
-                    )
+                        )
+                    }
                 }
             }
         }
 
         if (state.finished) {
             Row(
-                Modifier.fillMaxWidth().padding(16.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 FinishButton("Restart", onRestart, Modifier.weight(1f))
@@ -216,19 +221,25 @@ fun RunScreen(
             }
         }
 
-        state.blockLabel?.let {
-            Text(
-                it, color = Color.White.copy(alpha = 0.85f), fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
-        }
-        // Bottom bar: previous • set/cycle counter • next
+        // Bottom bar: previous · round/set counter and time left · next
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundIcon(Icons.Filled.SkipPrevious, "Previous interval", enabled, onPrevious)
-            Text(
-                state.counter, color = Color.White, fontSize = 52.sp, maxLines = 1,
-                textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                val counter = state.counterText
+                Text(
+                    counter, color = Color.White, fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold,
+                    fontSize = when { counter.length > 26 -> 22.sp; counter.length > 20 -> 26.sp; else -> 30.sp },
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                )
+                val sub = listOfNotNull(
+                    state.blockLabel,
+                    if (state.finished) null else "${formatClock(state.remainingTotalSeconds)} left",
+                ).joinToString("  ·  ")
+                if (sub.isNotEmpty()) Text(
+                    sub, color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                )
+            }
             if (state.finished) Box(Modifier.size(56.dp))
             else RoundIcon(Icons.Filled.SkipNext, "Next interval", enabled, onNext)
         }
@@ -236,22 +247,14 @@ fun RunScreen(
 }
 
 @Composable
-private fun ListRow(text: String, highlighted: Boolean, color: Color) {
-    Column {
+private fun ListRow(text: String, trailing: String? = null, strong: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text,
-            color = Color.White,
-            fontSize = 30.sp,
-            fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Normal,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(if (highlighted) color.darker() else Color.Transparent)
-                .padding(vertical = 10.dp),
+            text, color = Color.White, fontSize = if (strong) 26.sp else 21.sp,
+            fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
-        HorizontalDivider(color = Color.White.copy(alpha = 0.4f))
+        trailing?.let { Text(it, color = Color.White.copy(alpha = 0.85f), style = Digits, fontSize = 22.sp, maxLines = 1) }
     }
 }
 
@@ -270,7 +273,8 @@ private fun FinishButton(text: String, onClick: () -> Unit, modifier: Modifier) 
     OutlinedButton(
         onClick = onClick, modifier = modifier.height(56.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-    ) { Text(text, fontSize = 20.sp) }
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color.White.copy(alpha = 0.7f)),
+    ) { Text(text, fontSize = 22.sp, fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold) }
 }
 
 /** Keeps the display on while the run screen is visible. */

@@ -20,6 +20,9 @@ enum class StartSound(val label: String) {
     VOICE("Hajime"),
 }
 
+/** App colour theme. Dark is the default "dojo" look. */
+enum class ThemeMode(val label: String) { DARK("Dark"), LIGHT("Light"), SYSTEM("Follow phone") }
+
 /** Everything the editor screen lets you change. Durations are in seconds. */
 data class TimerSettings(
     val prepare: Int = 10,
@@ -56,6 +59,8 @@ data class TimerSettings(
     val customTempos: List<NamedTempo> = emptyList(),
     /** Extra blocks played after the main one, before Cool down (multi-segment timer). */
     val blocks: List<Block> = emptyList(),
+    /** App-wide preference (not part of a saved workout's structure). */
+    val theme: ThemeMode = ThemeMode.DARK,
 ) {
     /** Length of one Work interval in seconds, whichever mode is active. */
     val workSeconds: Int
@@ -232,5 +237,8 @@ fun formatClock(totalSeconds: Int): String {
 }
 
 /** Durations under a minute show as plain seconds ("45"), longer ones as m:ss ("1:30"). */
+/** Always minutes:seconds ("0:06", "1:30"), for settings where a bare "6" would be unclear. */
+fun formatMinSec(seconds: Int): String = "%d:%02d".format(seconds / 60, seconds % 60)
+
 fun formatDuration(seconds: Int): String =
     if (seconds < 60) seconds.toString() else "%d:%02d".format(seconds / 60, seconds % 60)
