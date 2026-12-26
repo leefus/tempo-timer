@@ -67,6 +67,13 @@ each with its own name, work, rest, cycles, sets and a rest before it, e.g. 10:0
 | ![](docs/screenshots/19_editor_blocks_list.png) | ![](docs/screenshots/18_run_block.png) |
 
 ## Workout logger and programs
+- **Timers inside each exercise card** (one runs at a time; starting one stops the rest timer):
+  - Timed sets (plank, holds, warm-up): ▶ gives a 3-2-1 get-ready, counts down in the card, then ticks the set (which starts rest). Exercises linked to a saved multi-block timer still open the full run screen.
+  - Rep sets: the ⏱ button counts up; with a program tempo (e.g. `3010`) it cues each rep part (up / down / hold) and shows `Rep 2 of 10`, with the stop tone after the planned reps.
+- Default start sound is now a distinct A6 beep (Go and Hajime recordings remain in Settings).
+
+![](docs/screenshots/29_logger_set_timer.png)
+
 Design: [docs/design/workout-logger.md](docs/design/workout-logger.md). Bottom tabs: **Timer | Workouts |
 Exercises | History**.
 - **Exercise library:** 887 exercises (search, muscle/equipment filters, instructions, "logged as" type you
@@ -94,7 +101,7 @@ Exercise data: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), 
 Its images are not included (their copyright status is unclear).
 
 ## Install
-Sideload `dist/TempoTimer-1.17.apk` (enable "Install unknown apps" for your browser/file manager).
+Sideload `dist/TempoTimer-1.18.apk` (enable "Install unknown apps" for your browser/file manager).
 Every release is signed with the same Tempo Timer key, so new versions install over old ones and keep your settings.
 
 ## How the sequence is built

@@ -49,6 +49,8 @@ import app.tempotimer.log.data.ProgramFile
 import app.tempotimer.log.data.Programs
 import app.tempotimer.log.model.ProgramSpec
 import app.tempotimer.engine.RestTimer
+import app.tempotimer.engine.SetTimer
+import app.tempotimer.model.SetClock
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -174,6 +176,25 @@ class MainActivity : ComponentActivity() {
 
                 // Rest timer sounds use the same beeps / start sound / vibration as the timer.
                 LaunchedEffect(settings) {
+                    // In-card set timers: same sounds and vibration as the interval timer.
+                    SetTimer.onCue = { cue ->
+                        val b = settings.beeps; val v = settings.vibrate; val vol = settings.beepVolume
+                        when (cue) {
+                            SetClock.Cue.Tick -> { if (b) previewSound?.beep(SoundPlayer.Beep.TICK, vol); if (v) previewHaptics?.play(app.tempotimer.model.Haptic.TICK) }
+                            SetClock.Cue.Start -> { if (b) previewSound?.playClip(SoundPlayer.startClipFor(settings.startSound), vol); if (v) previewHaptics?.play(app.tempotimer.model.Haptic.START) }
+                            SetClock.Cue.Stop -> { if (b) previewSound?.playClip(SoundPlayer.Clip.STOP, vol); if (v) previewHaptics?.play(app.tempotimer.model.Haptic.STOP) }
+                            is SetClock.Cue.Part -> {
+                                val plan = app.tempotimer.model.CuePlanner.repPart(cue.part, settings)
+                                when (plan.sound) {
+                                    app.tempotimer.model.Sound.REP_UP -> previewSound?.playClip(SoundPlayer.Clip.REP_UP, vol)
+                                    app.tempotimer.model.Sound.REP_DOWN -> previewSound?.playClip(SoundPlayer.Clip.REP_DOWN, vol)
+                                    app.tempotimer.model.Sound.REP_HOLD -> previewSound?.playClip(SoundPlayer.Clip.REP_HOLD, vol)
+                                    else -> {}
+                                }
+                                plan.haptic?.let { previewHaptics?.play(it) }
+                            }
+                        }
+                    }
                     RestTimer.onCue = { cue ->
                         when (cue) {
                             RestTimer.Cue.TICK -> if (settings.beeps) previewSound?.beep(SoundPlayer.Beep.TICK, settings.beepVolume)
@@ -314,6 +335,7 @@ class MainActivity : ComponentActivity() {
                         savedTimers = workouts.map { it.id to it.name },
                         timerNameFor = { id -> timerLinks.let { sessionPrefs.timerFor(id)?.let { t -> workouts.firstOrNull { it.id == t }?.name } } },
                         onLinkTimer = { id, t -> sessionPrefs.setTimer(id, t); timerLinks++ },
+                        startWith = settings.startWith,
                     )
                 } else AppShell(
                     tab = tab, onTab = { tab = it },

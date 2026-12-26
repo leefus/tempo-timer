@@ -41,7 +41,7 @@ data class TimerSettings(
     /** 0..100, relative to the phone's media volume. */
     val voiceVolume: Int = 100,
     /** What plays when Work starts: a sharp beep, or a recorded voice ("Go" / "Hajime"). */
-    val startSound: StartSound = StartSound.GO,
+    val startSound: StartSound = StartSound.BEEP,
     /** Briefly lower other apps' audio (music) while a cue plays. */
     val duckMusic: Boolean = true,
     /** Vibrate on work start/end, countdown and finish. */

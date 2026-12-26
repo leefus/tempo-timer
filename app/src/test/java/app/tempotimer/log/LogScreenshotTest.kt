@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import app.tempotimer.log.data.LogRepository
 import app.tempotimer.log.db.LogDatabase
@@ -86,6 +87,28 @@ class LogScreenshotTest {
             w
         }
         shoot("23_logger", waitFor = "Barbell Bench Press") { LoggerScreen(repo, w, {}, {}, { _, _ -> }, {}) }
+    }
+
+    @Test fun loggerSetTimer() {
+        val (p, id) = program()
+        val (w, setId) = runBlocking {
+            val day = repo.db.programs().days(id).first().day.id
+            val w = p.startDay(day)!!
+            val row = repo.db.workouts().full(w)!!.ordered.first { it.exercise.name.startsWith("Pendlay") }
+            w to row.sets.first { it.type == app.tempotimer.log.model.SetType.NORMAL }.id
+        }
+        // Rep set with tempo 3010: start its in-card timer, then jump 3 s get-ready + 5.5 s.
+        val ctrl = app.tempotimer.engine.SetTimer
+        ctrl.start(setId, app.tempotimer.model.SetClock.Spec(
+            app.tempotimer.model.SetClock.Kind.COUNT_UP, tempo = app.tempotimer.model.SetClock.parseTempo("3010"), reps = 10))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(8_500))
+        compose.setContent { TempoTheme { LoggerScreen(repo, w, {}, {}, { _, _ -> }, {}) } }
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("Barbell Bench Press", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(androidx.compose.ui.test.hasScrollAction())
+            .performScrollToNode(androidx.compose.ui.test.hasText("Rep 2 of 10", substring = true))
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/29_logger_set_timer.png")
+        ctrl.stop()
     }
 
     @Test fun sessionLogger() {

@@ -70,7 +70,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.widthIn
 import app.tempotimer.engine.RestTimer
+import app.tempotimer.engine.SetTimer
+import app.tempotimer.model.SetClock
+import app.tempotimer.model.StartWith
+import app.tempotimer.model.RepPart
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.runtime.rememberUpdatedState
 import app.tempotimer.log.data.LogRepository
 import app.tempotimer.log.db.SetEntity
 import app.tempotimer.log.db.WorkoutExerciseWithSets
@@ -107,11 +115,15 @@ fun LoggerScreen(
     /** Name of the saved timer linked to an exercise, or null (simple countdown). */
     timerNameFor: (exerciseId: Long) -> String? = { null },
     onLinkTimer: (exerciseId: Long, savedTimerId: String?) -> Unit = { _, _ -> },
+    /** Tempo order for in-card rep timers (the timer's Start-with setting). */
+    startWith: StartWith = StartWith.LOWERING,
 ) {
     BackHandler(onBack = onMinimise)
     KeepScreenOn()
     val full by remember(workoutId) { repo.db.workouts().observeFull(workoutId) }.collectAsState(initial = null)
     val rest by RestTimer.state.collectAsState()
+    val setTimer by SetTimer.state.collectAsState()
+    val finishedSet by SetTimer.finishedSet.collectAsState()
     val scope = rememberCoroutineScope()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(500) } }
@@ -127,12 +139,30 @@ fun LoggerScreen(
     }
 
     fun tick(e: WorkoutExerciseWithSets, s: SetEntity) = scope.launch {
+        SetTimer.stop(s.id)
         val nowDone = repo.toggleComplete(s)
         if (!nowDone) return@launch
         val all = entries.map { RestRules.Entry(it.entry.id, it.entry.position, it.entry.groupId, it.entry.restSec, it.exercise.restSec) }
         val me = all.first { it.id == e.entry.id }
         RestRules.restAfterTick(me, all)?.let(RestTimer::start)
     }
+
+    // A set's countdown reached zero: tick it off (which starts the rest timer as usual).
+    val currentEntries by rememberUpdatedState(entries)
+    LaunchedEffect(finishedSet) {
+        val id = finishedSet ?: return@LaunchedEffect
+        SetTimer.consumeFinished()
+        val e = currentEntries.firstOrNull { en -> en.sets.any { it.id == id } } ?: return@LaunchedEffect
+        val s = e.sets.first { it.id == id }
+        if (!s.completed) tick(e, s)
+    }
+
+    fun specFor(e: WorkoutExerciseWithSets, s: SetEntity): SetClock.Spec =
+        if (e.exercise.measure == Measure.TIME) SetClock.Spec(SetClock.Kind.COUNTDOWN, seconds = s.timeSec ?: 60)
+        else SetClock.Spec(
+            SetClock.Kind.COUNT_UP, tempo = SetClock.parseTempo(e.entry.tempo), startWith = startWith,
+            reps = s.reps ?: s.targetRepMax ?: s.targetRepMin ?: 0,
+        )
 
     Column(Modifier.fillMaxSize().background(Dojo.bg).imePadding()) {
         // Header: minimise · name · clock · Finish
@@ -178,6 +208,8 @@ fun LoggerScreen(
                     timerName = timerNameFor(e.exercise.id),
                     savedTimers = savedTimers,
                     onLinkTimer = { id -> onLinkTimer(e.exercise.id, id) },
+                    setTimer = setTimer,
+                    onSetTimer = { s -> if (setTimer.setId == s.id) SetTimer.stop() else SetTimer.start(s.id, specFor(e, s)) },
                 )
             }
             item {
@@ -292,6 +324,8 @@ private fun ExerciseCard(
     timerName: String? = null,
     savedTimers: List<Pair<String, String>> = emptyList(),
     onLinkTimer: (String?) -> Unit = {},
+    setTimer: SetTimer.State = SetTimer.State(),
+    onSetTimer: (SetEntity) -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     var timerMenu by remember { mutableStateOf(false) }
@@ -357,8 +391,12 @@ private fun ExerciseCard(
                 SetRow(
                     s = s, measure = m, label = label, previous = previous.getOrNull(i),
                     onTick = { onTick(s) }, onUpdate = onUpdate, onDelete = { onDeleteSet(s) },
-                    onRun = onRunTimed?.let { run -> { run(s) } },
+                    // Linked to a saved (multi-block) timer: full screen. Otherwise: in the card.
+                    onRun = if (m == Measure.TIME && timerName != null) onRunTimed?.let { run -> { run(s) } } else null,
+                    timerRunning = setTimer.running && setTimer.setId == s.id,
+                    onTimer = { onSetTimer(s) },
                 )
+                if (setTimer.running && setTimer.setId == s.id) SetTimerStrip(setTimer, onStop = { SetTimer.stop() })
             }
             TextButton(onClick = onAddSet) { Text("+ Add set") }
         }
@@ -404,8 +442,11 @@ private fun SetRow(
     onTick: () -> Unit,
     onUpdate: (SetEntity) -> Unit,
     onDelete: () -> Unit,
-    /** Timed sets: run with the timer. */
+    /** Timed sets linked to a saved timer: run on the full timer screen. */
     onRun: (() -> Unit)? = null,
+    /** In-card timer: start/stop (countdown for timed sets, count-up for rep sets). */
+    timerRunning: Boolean = false,
+    onTimer: (() -> Unit)? = null,
 ) {
     var typeMenu by remember { mutableStateOf(false) }
     // Local text so typing isn't disturbed by database round trips; keyed by set.
@@ -452,9 +493,11 @@ private fun SetRow(
         )
         if (measure != Measure.TIME) {
             NumberBox(a, "", Modifier.width(72.dp)) { v -> a = v; onUpdate(s.copy(weightKg = Units.parseLbToKg(v))) }
-        } else if (onRun != null) {
+        } else if (onRun != null || onTimer != null) {
             Box(Modifier.width(72.dp), contentAlignment = Alignment.Center) {
-                FilledIconButton(onClick = onRun, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.PlayArrow, "Run with timer") }
+                FilledIconButton(onClick = onRun ?: onTimer!!, modifier = Modifier.size(44.dp)) {
+                    if (timerRunning) Icon(Icons.Filled.Stop, "Stop timer") else Icon(Icons.Filled.PlayArrow, "Start timer")
+                }
             }
         } else Spacer(Modifier.width(72.dp))
         val hint = when {
@@ -471,6 +514,16 @@ private fun SetRow(
                     else -> s.copy(reps = v.toIntOrNull())
                 },
             )
+        }
+        if (measure != Measure.TIME && onTimer != null) {
+            // Rep sets: a small set timer (count-up, with tempo cues if the exercise has a tempo).
+            IconButton(onClick = onTimer, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    if (timerRunning) Icons.Filled.Stop else Icons.Filled.Timer,
+                    if (timerRunning) "Stop set timer" else "Start set timer",
+                    tint = if (timerRunning) Dojo.accent else Dojo.muted, modifier = Modifier.size(22.dp),
+                )
+            }
         }
         IconButton(onClick = onTick, modifier = Modifier.size(48.dp)) {
             Box(
@@ -496,6 +549,48 @@ private fun NumberBox(value: String, hint: String, modifier: Modifier, onChange:
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+/** The running set timer, shown right under its set row. */
+@Composable
+private fun SetTimerStrip(state: SetTimer.State, onStop: () -> Unit) {
+    val spec = state.spec ?: return
+    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(state.startAt) { while (true) { now = android.os.SystemClock.elapsedRealtime(); delay(100) } }
+    val snap = SetClock.at(now - state.startAt, spec)
+    val lead = snap.leadIn
+    val rep = snap.rep
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .background(if (lead != null) Dojo.raised else Dojo.accent, RoundedCornerShape(10.dp))
+            .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val fg = if (lead != null) Dojo.ink else Dojo.onAccent
+        Text(
+            if (lead != null) "$lead" else clock(snap.display.toLong()),
+            color = fg, style = Digits, fontSize = 40.sp, modifier = Modifier.widthIn(min = 92.dp),
+        )
+        Column(Modifier.weight(1f)) {
+            val title = when {
+                lead != null -> "Get ready"
+                rep != null -> "${rep.part.arrow} ${rep.part.label} ${rep.partSecondsLeft}"
+                snap.repsDone -> "Reps done"
+                spec.kind == SetClock.Kind.COUNTDOWN -> "Hold it"
+                else -> "Set time"
+            }
+            Text(title, color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            val sub = when {
+                rep != null && spec.reps > 0 -> "Rep ${rep.rep} of ${spec.reps} · tempo ${spec.tempo?.notation}"
+                rep != null -> "Rep ${rep.rep} · tempo ${spec.tempo?.notation}"
+                lead != null && spec.kind == SetClock.Kind.COUNTDOWN -> "then ${clock(spec.seconds.toLong())}"
+                spec.kind == SetClock.Kind.COUNT_UP && !snap.repsDone -> "tick the set when done"
+                else -> null
+            }
+            if (sub != null) Text(sub, color = fg.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1)
+        }
+        TextButton(onClick = onStop) { Text("Stop", color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
     }
 }
 

@@ -31,6 +31,7 @@ object RestTimer {
 
     fun start(seconds: Int) {
         if (seconds <= 0) return stop()
+        SetTimer.stop() // one timer at a time
         _state.value = State(SystemClock.elapsedRealtime() + seconds * 1000L, seconds)
         restartLoop()
     }

@@ -1,5 +1,5 @@
 """Generates the bundled cue sounds (original, synthesized):
-  work_start.wav  sharp high beep: Work starts (the "GO" after the 3-2-1 ticks)
+  work_start.wav  long bright A6 beep: Work starts (the "GO" after the 3-2-1 ticks)
   work_stop.wav   falling two-note tone  (end of a Work interval)
 Run: python3 tools/make_tones.py
 """
@@ -46,7 +46,9 @@ def beep(freq, ms):
         out.append(env * s)
     return out
 
-write(f"{out}/work_start.wav", beep(1047, 450))                                # C6, 0.45 s
+# A6 (1760 Hz), 0.5 s: well clear of the 3-2-1 ticks (a 40 ms 400+1200 Hz blip) in pitch and
+# length, so "go" can't be mistaken for one more tick. (Was C6 / 1047 Hz, close to the ticks.)
+write(f"{out}/work_start.wav", beep(1760, 500))
 write(f"{out}/work_stop.wav", note(880, 160) + silence(40) + note(440, 380))     # A5 -> A4, down
 
 # Tempo (per-rep) cues: short, so they fit even 1-second parts.

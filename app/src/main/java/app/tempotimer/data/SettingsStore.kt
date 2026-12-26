@@ -13,7 +13,7 @@ class SettingsStore(context: Context) {
     private val d = TimerSettings()
 
     private companion object {
-        const val SCHEMA_VERSION = 3
+        const val SCHEMA_VERSION = 4
     }
 
     fun load(): TimerSettings = migrate(read())
@@ -24,6 +24,8 @@ class SettingsStore(context: Context) {
      *     the new one, deliberate choices are kept.
      * v3: the recorded "Go" becomes the Work-start sound (the owner asked for it), whatever
      *     was selected before; it can be changed back on the Sound screen.
+     * v4: the owner asked for a beep (new, distinct tone) instead of the recorded "Go";
+     *     Go and Hajime stay available in Settings.
      */
     private fun migrate(s: TimerSettings): TimerSettings {
         val version = prefs.getInt("schemaVersion", 1)
@@ -31,6 +33,7 @@ class SettingsStore(context: Context) {
         var upgraded = s
         if (version < 2 && upgraded.beepVolume == 80) upgraded = upgraded.copy(beepVolume = 100)
         if (version < 3) upgraded = upgraded.copy(startSound = StartSound.GO)
+        if (version < 4) upgraded = upgraded.copy(startSound = StartSound.BEEP)
         save(upgraded)
         return upgraded
     }
