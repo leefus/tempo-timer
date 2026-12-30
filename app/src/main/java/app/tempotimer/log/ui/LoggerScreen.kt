@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.widthIn
 import app.tempotimer.engine.RestTimer
+import app.tempotimer.ui.KeepScreenOn
 import app.tempotimer.engine.SetTimer
 import app.tempotimer.model.SetClock
 import app.tempotimer.model.StartWith
@@ -255,7 +256,7 @@ fun LoggerScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmFinish = false
-                    RestTimer.stop()
+                    RestTimer.stop(); SetTimer.stop()
                     scope.launch {
                         if (done == 0) repo.cancel(workoutId) else repo.finish(workoutId)
                         onFinished(done > 0)
@@ -272,7 +273,7 @@ fun LoggerScreen(
             text = { Text("Everything logged in this workout will be discarded.") },
             confirmButton = {
                 TextButton(onClick = {
-                    confirmCancel = false; RestTimer.stop()
+                    confirmCancel = false; RestTimer.stop(); SetTimer.stop()
                     scope.launch { repo.cancel(workoutId); onFinished(false) }
                 }) { Text("Discard workout", color = Dojo.danger) }
             },
@@ -558,7 +559,7 @@ private fun SetTimerStrip(state: SetTimer.State, onStop: () -> Unit) {
     val spec = state.spec ?: return
     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     LaunchedEffect(state.startAt) { while (true) { now = android.os.SystemClock.elapsedRealtime(); delay(100) } }
-    val snap = SetClock.at(now - state.startAt, spec)
+    val snap = state.snapshot(now) ?: return
     val lead = snap.leadIn
     val rep = snap.rep
     Row(
@@ -574,6 +575,7 @@ private fun SetTimerStrip(state: SetTimer.State, onStop: () -> Unit) {
         )
         Column(Modifier.weight(1f)) {
             val title = when {
+                state.paused -> "Paused"
                 lead != null -> "Get ready"
                 rep != null -> "${rep.part.arrow} ${rep.part.label} ${rep.partSecondsLeft}"
                 snap.repsDone -> "Reps done"
@@ -590,6 +592,7 @@ private fun SetTimerStrip(state: SetTimer.State, onStop: () -> Unit) {
             }
             if (sub != null) Text(sub, color = fg.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1)
         }
+        if (state.paused) TextButton(onClick = SetTimer::resume) { Text("Resume", color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
         TextButton(onClick = onStop) { Text("Stop", color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
     }
 }
@@ -607,14 +610,6 @@ private fun RestBar(remaining: Int, total: Int) {
     }
 }
 
-@Composable
-private fun KeepScreenOn() {
-    val activity = LocalContext.current as? Activity
-    DisposableEffect(activity) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    }
-}
 
 fun clock(totalSec: Long): String {
     val h = totalSec / 3600; val m = (totalSec % 3600) / 60; val s = totalSec % 60

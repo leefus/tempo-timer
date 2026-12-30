@@ -277,12 +277,3 @@ private fun FinishButton(text: String, onClick: () -> Unit, modifier: Modifier) 
     ) { Text(text, fontSize = 22.sp, fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold) }
 }
 
-/** Keeps the display on while the run screen is visible. */
-@Composable
-private fun KeepScreenOn() {
-    val activity = LocalContext.current as? Activity
-    DisposableEffect(activity) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    }
-}

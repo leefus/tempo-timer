@@ -16,10 +16,13 @@ import kotlinx.coroutines.launch
  * starting this stops the rest timer, and starting the rest timer stops this.
  */
 object SetTimer {
-    data class State(val setId: Long = 0, val startAt: Long = 0, val spec: SetClock.Spec? = null) {
+    data class State(val setId: Long = 0, val startAt: Long = 0, val spec: SetClock.Spec? = null, val pausedAt: Long? = null) {
+        /** A set has a timer (running or paused). */
         val running: Boolean get() = spec != null
+        val paused: Boolean get() = pausedAt != null
+        /** Where the timer is; frozen while paused. */
         fun snapshot(now: Long = SystemClock.elapsedRealtime()): SetClock.Snapshot? =
-            spec?.let { SetClock.at(now - startAt, it) }
+            spec?.let { SetClock.at((pausedAt ?: now) - startAt, it) }
     }
 
     private val scope = MainScope()
@@ -38,13 +41,36 @@ object SetTimer {
         RestTimer.stop()
         job?.cancel()
         _state.value = State(setId, SystemClock.elapsedRealtime(), spec)
+        loop(setId, spec, before = null)
+    }
+
+    /** Freezes the timer where it is (no sounds while paused). */
+    fun pause() {
+        val s = _state.value
+        if (!s.running || s.paused) return
+        job?.cancel()
+        _state.value = s.copy(pausedAt = SystemClock.elapsedRealtime())
+    }
+
+    /** Carries on from where it was paused (the paused time doesn't count). */
+    fun resume() {
+        val s = _state.value
+        val spec = s.spec ?: return
+        if (!s.paused) return
+        val resumed = s.copy(startAt = s.startAt + (SystemClock.elapsedRealtime() - s.pausedAt!!), pausedAt = null)
+        _state.value = resumed
+        loop(s.setId, spec, before = resumed.snapshot())
+    }
+
+    private fun loop(setId: Long, spec: SetClock.Spec, before: SetClock.Snapshot?) {
+        job?.cancel()
         job = scope.launch {
-            var before: SetClock.Snapshot? = null
+            var last = before
             while (isActive) {
                 val s = _state.value
                 val now = s.snapshot() ?: return@launch
-                SetClock.cues(before, now, spec).forEach { onCue?.invoke(it) }
-                before = now
+                SetClock.cues(last, now, spec).forEach { onCue?.invoke(it) }
+                last = now
                 if (now.finished) {
                     _state.value = State()
                     _finishedSet.value = setId

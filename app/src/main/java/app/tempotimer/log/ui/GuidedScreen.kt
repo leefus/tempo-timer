@@ -1,8 +1,6 @@
 package app.tempotimer.log.ui
 
-import android.app.Activity
 import android.os.SystemClock
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,7 +31,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -69,6 +65,7 @@ import app.tempotimer.model.SetClock
 import app.tempotimer.model.StartWith
 import app.tempotimer.ui.BarlowCondensed
 import app.tempotimer.ui.Digits
+import app.tempotimer.ui.KeepScreenOn
 import app.tempotimer.ui.color
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -131,11 +128,7 @@ fun GuidedScreen(
     onRunTimed: (SetEntity, ExerciseEntity) -> Unit = { _, _ -> },
 ) {
     BackHandler(onBack = onBack)
-    val activity = LocalContext.current as? Activity
-    DisposableEffect(activity) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    }
+    KeepScreenOn()
     val full by remember(workoutId) { repo.db.workouts().observeFull(workoutId) }.collectAsState(initial = null)
     val rest by RestTimer.state.collectAsState()
     val setTimer by SetTimer.state.collectAsState()
@@ -143,7 +136,6 @@ fun GuidedScreen(
     val scope = rememberCoroutineScope()
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(Unit) { while (true) { now = SystemClock.elapsedRealtime(); delay(100) } }
-    var paused by remember { mutableStateOf(false) }
     // True while coming out of a rest: the rest timer already played 3-2-1 and "go".
     var fromRest by remember { mutableStateOf(false) }
     var lastDone by remember { mutableStateOf<Long?>(null) }
@@ -153,8 +145,9 @@ fun GuidedScreen(
     val w = full ?: return
     val entries = w.ordered
     val currentEntries by rememberUpdatedState(entries)
-    val order = GuidedPlan.order(entries.map { GuidedPlan.Item(it.entry.id, it.entry.position, it.entry.groupId, it.sets.map { s -> s.id }) })
-    val setsById = entries.flatMap { e -> e.sets.map { it.id to (e to it) } }.toMap()
+    // Recomputed only when the workout changes, not on every clock tick.
+    val order = remember(entries) { GuidedPlan.order(entries.map { GuidedPlan.Item(it.entry.id, it.entry.position, it.entry.groupId, it.sets.map { s -> s.id }) }) }
+    val setsById = remember(entries) { entries.flatMap { e -> e.sets.map { it.id to (e to it) } }.toMap() }
     val left = GuidedPlan.remaining(order) { setsById[it]?.second?.completed == true }
     val current = left.firstOrNull()?.let { setsById[it.setId] }
     val upNext = left.drop(1).mapNotNull { setsById[it.setId] }
@@ -176,10 +169,10 @@ fun GuidedScreen(
 
     // Start the current set's timer when it's its turn (not during rest, pause, or a full-screen timer).
     val curId = current?.second?.id
-    LaunchedEffect(curId, rest.running, paused) {
+    LaunchedEffect(curId, rest.running) {
         val (e, s) = current ?: return@LaunchedEffect
-        if (rest.running || paused || linkedTimer != null) return@LaunchedEffect
-        if (setTimer.running && setTimer.setId == s.id) return@LaunchedEffect
+        if (rest.running || linkedTimer != null) return@LaunchedEffect
+        if (setTimer.running && setTimer.setId == s.id) return@LaunchedEffect // running or paused: leave it
         val after = fromRest
         fromRest = false
         val base = if (e.exercise.measure == Measure.TIME) SetClock.Spec(SetClock.Kind.COUNTDOWN, seconds = s.timeSec ?: 60)
@@ -190,7 +183,8 @@ fun GuidedScreen(
         SetTimer.start(s.id, if (after) base.copy(leadInSec = 0, announceStart = false) else base)
     }
 
-    val snap = if (setTimer.running && setTimer.setId == curId) setTimer.spec?.let { SetClock.at(now - setTimer.startAt, it) } else null
+    val snap = if (setTimer.running && setTimer.setId == curId) setTimer.snapshot(now) else null
+    val paused = snap != null && setTimer.paused
     val bg = when {
         current == null -> Phase.FINISH.color()
         paused -> Phase.PAUSE.color()
@@ -207,8 +201,8 @@ fun GuidedScreen(
                 w.workout.name, color = fg.copy(alpha = 0.85f), fontSize = 15.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
-            if (current != null && !rest.running && !paused) {
-                IconButton(onClick = { paused = true; SetTimer.stop() }) { Icon(Icons.Filled.Pause, "Pause", tint = fg) }
+            if (snap != null && !rest.running && !paused) {
+                IconButton(onClick = SetTimer::pause) { Icon(Icons.Filled.Pause, "Pause", tint = fg) }
             }
         }
 
@@ -295,7 +289,7 @@ fun GuidedScreen(
 
         // Controls
         when {
-            paused -> WideButton("Resume", fg, filled = true) { fromRest = false; paused = false }
+            paused -> WideButton("Resume", fg, filled = true) { SetTimer.resume() }
             rest.running -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallButton("−15", fg, Modifier.weight(1f)) { if (rest.remainingSec(now) <= 15) { fromRest = false; RestTimer.stop() } else RestTimer.adjust(-15) }
                 SmallButton("+15", fg, Modifier.weight(1f)) { RestTimer.adjust(15) }
