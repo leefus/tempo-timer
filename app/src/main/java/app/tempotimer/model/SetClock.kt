@@ -54,6 +54,8 @@ object SetClock {
     private fun plannedMs(spec: Spec) = if (spec.reps > 0) spec.reps * repMs(spec) else Long.MAX_VALUE
 
     fun at(elapsedMs: Long, spec: Spec): Snapshot {
+        // The screen's clock can be read a moment before the timer's start time: never show "4".
+        @Suppress("NAME_SHADOWING") val elapsedMs = elapsedMs.coerceAtLeast(0)
         val lead = spec.leadInSec * 1000L
         if (elapsedMs < lead) {
             val left = ((lead - elapsedMs + 999) / 1000).toInt()

@@ -96,4 +96,9 @@ class SetClockTest {
         val reps = SetClock.Spec(SetClock.Kind.COUNT_UP, tempo = Tempo(1, 0, 1, 0), reps = 1, leadInSec = 0, announceStart = false)
         assertEquals(listOf(Cue.Part(RepPart.UP), Cue.Stop), run(reps, 10_000))
     }
+
+    @Test fun `a clock read just before the start still shows 3, not 4`() {
+        val spec = SetClock.Spec(SetClock.Kind.COUNTDOWN, seconds = 30)
+        assertEquals(3, SetClock.at(-80, spec).leadIn)
+    }
 }
